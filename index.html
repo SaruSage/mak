@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BINGO MAK</title>
+
+  <!--
+    ==========================================================================
+    FONTES EXTERNAS (Google Fonts)
+    - 'Montserrat': fonte geométrica limpa para o logotipo BINGO MAK e textos.
+    - 'Fredoka': fonte arredondada usada em botões de destaque e na bolinha.
+    Para alterar as fontes, importe outra aqui e edite --fonte-principal e
+    --fonte-destaque no topo de styles.css.
+    ==========================================================================
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Montserrat:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!--
+    Biblioteca leve para gerar o QR Code real no quadro branco da Tela 2.
+    Caso esteja 100% offline, o script.js exibe um aviso amigável no lugar.
+  -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+
+  <!-- Folha de estilos principal -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ========================================================================
+       FUNDO ANIMADO — GRADIENTE BLUR EM TONS DE AZUL ESCURO ("LANTERNA DE LAVA")
+       As bolhas abaixo se movem suavemente por trás de todas as telas.
+       Você pode ajustar cores e opacidade no topo do styles.css.
+       ======================================================================== -->
+  <div class="fundo-lava" aria-hidden="true">
+    <span class="lava-bolha lava-1"></span>
+    <span class="lava-bolha lava-2"></span>
+    <span class="lava-bolha lava-3"></span>
+  </div>
+
+  <!-- ========================================================================
+       BARRA LATERAL ESQUERDA (MENU DRAWER)
+       Aberta ao clicar nos 3 pontos verticais ao lado de "BINGO MAK".
+       Obs.: "Trocar tema" e "Configurações" ainda não possuem ação (futuro).
+       ======================================================================== -->
+  <div id="menu-overlay" class="menu-overlay" aria-hidden="true"></div>
+  <aside id="menu-lateral" class="menu-lateral" aria-label="Menu principal" aria-hidden="true">
+    <div class="menu-cabecalho">
+      <div class="logo-marca logo-pequena">
+        <span class="logo-leve">BINGO</span>
+        <span class="logo-forte">MAK</span>
+      </div>
+      <button type="button" id="btn-fechar-menu" class="btn-icone" aria-label="Fechar menu">
+        &times;
+      </button>
+    </div>
+
+    <nav class="menu-navegacao">
+      <button type="button" class="menu-item" id="menu-ir-inicio">
+        Tela Inicial
+      </button>
+      <button type="button" class="menu-item" id="menu-ir-organizacao">
+        Organizar Sorteio
+      </button>
+      <button type="button" class="menu-item" id="menu-reiniciar-sorteio">
+        Reiniciar Sorteio
+      </button>
+
+      <hr class="menu-divisor" />
+
+      <!-- Botões sem reação por enquanto (configuração futura conforme solicitado) -->
+      <button type="button" class="menu-item menu-item-futuro" id="menu-trocar-tema">
+        Trocar tema
+      </button>
+      <button type="button" class="menu-item menu-item-futuro" id="menu-configuracoes">
+        Configurações
+      </button>
+    </nav>
+
+    <!-- Rodapé do menu lateral: botão destrutivo para voltar ao início e apagar tudo -->
+    <div class="menu-rodape">
+      <button type="button" class="menu-item menu-item-perigo" id="menu-sair-zerar">
+        Sair e zerar
+      </button>
+    </div>
+  </aside>
+
+  <!-- ========================================================================
+       TELA 1: ENTRADA (BOAS-VINDAS + TOPO DO GLOBO DE HASTES GIRANDO)
+       ======================================================================== -->
+  <section id="tela-entrada" class="tela tela-entrada ativa" aria-label="Tela inicial">
+    <div class="entrada-conteudo">
+      <h1 class="logo-marca logo-entrada">
+        <span class="logo-leve">BINGO</span>
+        <span class="logo-forte">MAK</span>
+      </h1>
+
+      <button type="button" id="btn-entrada-iniciar" class="btn-iniciar-entrada">
+        INICIAR
+      </button>
+    </div>
+
+    <!-- Topo do globo de hastes amarelas girando na base da tela -->
+    <div class="entrada-globo-wrap" aria-hidden="true">
+      <canvas id="canvas-globo-entrada" width="620" height="290"></canvas>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       TELA 2: ORGANIZAÇÃO DO SORTEIO (CADASTRO DE NOMES + QR CODE + SORTEÁVEIS)
+       ======================================================================== -->
+  <section id="tela-organizacao" class="tela tela-organizacao" aria-label="Organização do sorteio">
+    <!-- Cabeçalho superior esquerdo: 3 pontos + BINGO MAK -->
+    <header class="topo-app">
+      <div class="topo-esquerda">
+        <button
+          type="button"
+          class="btn-tres-pontos js-abrir-menu"
+          aria-label="Abrir menu lateral"
+          title="Menu"
+        >
+          <span></span><span></span><span></span>
+        </button>
+        <div class="logo-marca">
+          <span class="logo-leve">BINGO</span>
+          <span class="logo-forte">MAK</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="organizacao-grid">
+      <!-- COLUNA ESQUERDA: Formulário de Nome + QR Code da lista -->
+      <div class="card-organizar">
+        <h2 class="titulo-organizar">ORGANIZE O SORTEIO</h2>
+        <div class="linha-sutil"></div>
+
+        <label for="input-nome" class="rotulo-nome">NOME</label>
+        <input
+          type="text"
+          id="input-nome"
+          class="input-nome"
+          placeholder="Digite um nome ou número e tecle Enter"
+          autocomplete="off"
+        />
+        <p id="aviso-cadastro" class="aviso-cadastro" aria-live="polite"></p>
+
+        <p class="texto-qrcode">
+          SE QUISER CONFERIR SE SEU NOME ESTÁ NA LISTA, CONFIRA A PÁGINA A SEGUIR:
+        </p>
+
+        <!-- Quadrado branco onde o QR Code é gerado dinamicamente -->
+        <div
+          id="qrcode-box"
+          class="qrcode-box"
+          role="button"
+          tabindex="0"
+          title="Clique para abrir a prévia da página de inscritos"
+        >
+          <div id="qrcode-alvo" class="qrcode-alvo"></div>
+        </div>
+        <span class="qrcode-dica">Escaneie ou clique no QR Code para ver a lista</span>
+      </div>
+
+      <!-- COLUNA DIREITA: Lista de Sorteáveis + Botão 3 pontos + Botão Iniciar (onda sonora) -->
+      <div class="card-sorteaveis">
+        <div class="sorteaveis-topo">
+          <div class="sorteaveis-titulo-grupo">
+            <h2 class="titulo-sorteaveis">SORTEÁVEIS</h2>
+            <span id="badge-qtd-sorteaveis" class="badge-qtd">0</span>
+          </div>
+
+          <div class="sorteaveis-acoes">
+            <!-- Botão de 3 pontos verticais à esquerda do botão INICIAR -->
+            <div class="dropdown-wrap">
+              <button
+                type="button"
+                id="btn-opcoes-lista"
+                class="btn-tres-pontos btn-pontos-amarelo"
+                aria-label="Opções da lista"
+                aria-expanded="false"
+                title="Opções da lista"
+              >
+                <span></span><span></span><span></span>
+              </button>
+
+              <div id="dropdown-lista" class="dropdown-lista" role="menu">
+                <button type="button" id="btn-ordenar-alfabetica" class="dropdown-item" role="menuitem">
+                  Organizar em ordem alfabética (A–Z)
+                </button>
+              </div>
+            </div>
+
+            <!--
+              Botão INICIAR com barras verticais tipo onda de som.
+              As 9 barras só começam a animar quando o 1º nome é adicionado
+              (classe ".ativo" aplicada via JavaScript).
+            -->
+            <button type="button" id="btn-ir-sorteio" class="btn-iniciar-onda" disabled>
+              <span class="onda-sonora" aria-hidden="true">
+                <i style="--i: 0"></i>
+                <i style="--i: 1"></i>
+                <i style="--i: 2"></i>
+                <i style="--i: 3"></i>
+                <i style="--i: 4"></i>
+                <i style="--i: 5"></i>
+                <i style="--i: 6"></i>
+                <i style="--i: 7"></i>
+                <i style="--i: 8"></i>
+              </span>
+              <span class="btn-iniciar-onda-texto">INICIAR</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="linha-amarela"></div>
+
+        <!-- Grade de 2 colunas com os participantes cadastrados -->
+        <div id="lista-sorteaveis" class="lista-sorteaveis">
+          <p class="estado-vazio-lista">
+            Adicione nomes ou números no campo ao lado e aperte <strong>Enter</strong>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       TELA 3: SORTEIO (SORTEADO DA VEZ + SORTEADOS + GLOBO DE HASTES + RELÓGIO)
+       ======================================================================== -->
+  <section id="tela-sorteio" class="tela tela-sorteio" aria-label="Tela de sorteio">
+    <!-- Cabeçalho superior esquerdo: 3 pontos + BINGO MAK + Botão Cronômetro -->
+    <header class="topo-app">
+      <div class="topo-esquerda">
+        <button
+          type="button"
+          class="btn-tres-pontos js-abrir-menu"
+          aria-label="Abrir menu lateral"
+          title="Menu"
+        >
+          <span></span><span></span><span></span>
+        </button>
+
+        <div class="logo-marca">
+          <span class="logo-leve">BINGO</span>
+          <span class="logo-forte">MAK</span>
+        </div>
+
+        <!-- Botão do cronômetro de 18 segundos ao lado direito de BINGO MAK -->
+        <button
+          type="button"
+          id="btn-cronometro"
+          class="btn-cronometro"
+          aria-label="Ativar temporizador de 18 segundos"
+          title="Temporizador de 18 segundos"
+        >
+          <!-- Ícone SVG limpo de cronômetro -->
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="10" y1="2" x2="14" y2="2"></line>
+            <line x1="12" y1="2" x2="12" y2="5"></line>
+            <circle cx="12" cy="13" r="8"></circle>
+            <polyline points="12 9 12 13 15 15"></polyline>
+          </svg>
+        </button>
+
+        <!--
+          Controles temporários do cronômetro (Pausar/Retomar e Cancelar):
+          Surgem automaticamente ao lado do cronômetro apenas enquanto ele está ativo.
+        -->
+        <div id="controles-cronometro" class="controles-cronometro" aria-hidden="true">
+          <button
+            type="button"
+            id="btn-pausar-cronometro"
+            class="btn-cronometro-acao"
+            aria-label="Pausar temporizador"
+            title="Pausar / Retomar"
+          >
+            <!-- Ícone Pausar (alternado via JS com Retomar) -->
+            <svg id="icone-pausa" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+              <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+              <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+            </svg>
+            <svg id="icone-play" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" style="display: none;">
+              <polygon points="6 4 20 12 6 20 6 4"></polygon>
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            id="btn-cancelar-cronometro"
+            class="btn-cronometro-acao btn-cronometro-cancelar"
+            aria-label="Cancelar temporizador"
+            title="Cancelar cronômetro"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Indicador discreto de quantas bolinhas restam no globo -->
+      <div class="topo-direita">
+        <span id="indicador-restantes" class="indicador-restantes">0 no globo</span>
+      </div>
+    </header>
+
+    <div class="sorteio-grid">
+      <!-- COLUNA ESQUERDA: Sorteado da Vez + Histórico de Sorteados -->
+      <div class="coluna-resultados">
+        <!-- Card de destaque do participante sorteado na rodada atual (fica dourado ao sortear) -->
+        <div id="card-sorteado-vez" class="card-sorteado-vez" aria-live="polite">
+          <span class="rotulo-sorteado-vez">SORTEADO DA VEZ</span>
+          <div id="valor-sorteado-vez" class="valor-sorteado-vez vazio">
+            AGUARDANDO SORTEIO
+          </div>
+          <span id="ordem-sorteado-vez" class="ordem-sorteado-vez"></span>
+        </div>
+
+        <!-- Card com a tabela/lista de sorteados anteriores -->
+        <div class="card-historico">
+          <div class="historico-cabecalho">
+            <h3>SORTEADOS</h3>
+            <span id="contador-historico" class="contador-historico">0</span>
+          </div>
+
+          <div id="lista-historico" class="lista-historico">
+            <p class="historico-vazio">NENHUM SORTEADO AINDA</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- COLUNA DIREITA: Globo de Hastes (ou Relógio 18s) + Barra + Botão SORTEAR -->
+      <div class="coluna-globo">
+        <div class="palco-globo" id="palco-globo">
+          <!-- Canvas 3D ampliado e centralizado do globo de hastes girando -->
+          <canvas
+            id="canvas-globo-sorteio"
+            width="720"
+            height="600"
+            aria-label="Globo de bingo girando com bolinhas"
+          ></canvas>
+
+          <!--
+            CAMADA DO RELÓGIO TEMPORIZADOR DE 18 SEGUNDOS:
+            Quando o usuário clica no cronômetro, o globo oculta suavemente
+            e este relógio circular entra no lugar (3 piscadas + contagem 18..0
+            + números vermelhos no final + volta ao globo).
+          -->
+          <div id="camada-relogio" class="camada-relogio" aria-live="assertive" aria-hidden="true">
+            <div id="relogio-anel" class="relogio-anel">
+              <svg class="relogio-svg" viewBox="0 0 220 220" aria-hidden="true">
+                <circle class="relogio-trilha" cx="110" cy="110" r="96"></circle>
+                <circle id="relogio-progresso" class="relogio-progresso" cx="110" cy="110" r="96"></circle>
+              </svg>
+              <div class="relogio-centro">
+                <span id="relogio-etiqueta" class="relogio-etiqueta">TEMPO</span>
+                <span id="relogio-numero" class="relogio-numero">18</span>
+                <span class="relogio-unidade">SEGUNDOS</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Barra horizontal fina logo abaixo da base do globo (progresso dos 4s) -->
+        <div class="barra-giro-trilha" aria-hidden="true">
+          <div id="barra-giro-preenchimento" class="barra-giro-preenchimento"></div>
+        </div>
+
+        <!-- Botão principal dourado/âmbar SORTEAR -->
+        <button type="button" id="btn-sortear" class="btn-sortear">
+          SORTEAR
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       TELA 4 (MODO QR CODE): PÁGINA PÚBLICA DE CONFERÊNCIA DE INSCRITOS
+       Exibida automaticamente quando alguém escaneia o QR Code (URL com #lista=)
+       ou clica no QR Code para visualizar a lista de inscritos.
+       ======================================================================== -->
+  <section id="tela-inscritos" class="tela tela-inscritos" aria-label="Lista de inscritos no sorteio">
+    <div class="inscritos-container">
+      <div class="inscritos-topo">
+        <div class="logo-marca">
+          <span class="logo-leve">BINGO</span>
+          <span class="logo-forte">MAK</span>
+        </div>
+        <button type="button" id="btn-voltar-inscritos" class="btn-voltar-inscritos">
+          Voltar ao App
+        </button>
+      </div>
+
+      <div class="card-inscritos">
+        <h2>LISTA DE INSCRITOS NO SORTEIO</h2>
+        <p id="subtitulo-inscritos" class="subtitulo-inscritos">0 participantes confirmados</p>
+        <div class="linha-amarela"></div>
+        <ul id="ul-inscritos" class="ul-inscritos"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Lógica principal do aplicativo -->
+  <script src="script.js"></script>
+</body>
+</html>

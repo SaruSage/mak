@@ -1,0 +1,1545 @@
+/* ============================================================================
+   BINGO MAK — FOLHA DE ESTILOS PRINCIPAL (styles.css)
+   ----------------------------------------------------------------------------
+   GUIA DE ESTUDOS E PERSONALIZAÇÃO RÁPIDA:
+   Todas as variáveis de CORES, FONTES, TAMANHOS e ANIMAÇÕES estão agrupadas
+   no bloco ":root" abaixo. Altere qualquer valor aqui para customizar o site
+   inteiro de uma só vez.
+   ============================================================================ */
+
+:root {
+  /* --------------------------------------------------------------------------
+     1. CORES — FUNDO E EFEITO "LANTERNA DE LAVA" (AZUL ESCURO)
+     -------------------------------------------------------------------------- */
+  --cor-fundo-base: #0d121a;            /* Cor escura sólida por trás de tudo */
+  --cor-lava-1: #0f2952;                /* Tom de azul escuro da bolha de lava 1 */
+  --cor-lava-2: #0a1d42;                /* Tom de azul profundo da bolha de lava 2 */
+  --cor-lava-3: #163669;                /* Tom de azul marinho suave da bolha de lava 3 */
+  --opacidade-lava: 0.55;               /* Intensidade do efeito lava (0 = invisível, 1 = forte) */
+
+  /* --------------------------------------------------------------------------
+     2. CORES — SUPERFÍCIES, CARTÕES E BORDAS
+     -------------------------------------------------------------------------- */
+  --cor-card-fundo: rgba(18, 24, 34, 0.72);     /* Fundo translúcido dos cartões */
+  --cor-card-destaque: rgba(65, 72, 82, 0.78);  /* Fundo do card "SORTEADO DA VEZ" */
+  --cor-input-fundo: rgba(38, 44, 54, 0.78);    /* Fundo da caixa de texto "NOME" */
+  --cor-borda-branca: rgba(255, 255, 255, 0.75);/* Borda fina branca (card esquerdo / histórico) */
+  --cor-borda-sutil: rgba(255, 255, 255, 0.22); /* Linhas divisórias suaves */
+  --cor-borda-azul: #2294e6;                    /* Destaque azul (card ativo / sorteado da vez) */
+
+  /* --------------------------------------------------------------------------
+     3. CORES — AMARELO / DOURADO DA MARCA BINGO MAK
+     -------------------------------------------------------------------------- */
+  --cor-amarelo-vibrante: #f6f14a;      /* Botão INICIAR da tela 1 */
+  --cor-amarelo-texto-escuro: #5c5812;  /* Texto dentro do botão amarelo da tela 1 */
+  --cor-amarelo-ouro: #f5c816;          /* Bordas amarelas da tela 2 e título SORTEÁVEIS */
+  --cor-amarelo-globo: #fde068;         /* Cor das hastes do globo */
+  --cor-ambar-botao: #c28512;           /* Botão SORTEAR da tela 3 */
+  --cor-ambar-hover: #d9971a;           /* Hover do botão SORTEAR */
+
+  /* --------------------------------------------------------------------------
+     4. CORES — TEXTOS E ESTADOS
+     -------------------------------------------------------------------------- */
+  --cor-texto-principal: #f8fafc;       /* Branco suave para títulos e nomes */
+  --cor-texto-secundario: #b8c2d1;      /* Cinza claro para legendas e instruções */
+  --cor-vermelho-alerta: #ef4444;       /* Números vermelhos no final do cronômetro 18s */
+
+  /* --------------------------------------------------------------------------
+     5. CORES — DESTAQUE DOURADO DO CARD "SORTEADO DA VEZ"
+     -------------------------------------------------------------------------- */
+  --cor-destaque-claro: #fffbeb;        /* Brilho superior do card dourado */
+  --cor-destaque-meio: #fde68a;         /* Corpo dourado luminoso */
+  --cor-destaque-sombra: #c28512;       /* Sombra âmbar nas bordas */
+  --cor-destaque-texto: #111827;        /* Cor escura de alto contraste para o nome sorteado */
+
+  /* --------------------------------------------------------------------------
+     6. TIPOGRAFIA (FONTES E TAMANHOS)
+     -------------------------------------------------------------------------- */
+  --fonte-principal: 'Montserrat', system-ui, -apple-system, sans-serif;
+  --fonte-destaque: 'Fredoka', 'Montserrat', sans-serif;
+
+  --tam-logo-entrada: clamp(2.6rem, 5.2vw, 4.1rem); /* "BINGO MAK" na tela 1 */
+  --tam-logo-topo: clamp(1.35rem, 2.2vw, 1.85rem);  /* "BINGO MAK" nas telas 2 e 3 */
+  --tam-titulo-secao: 1.45rem;                      /* Títulos ORGANIZE O SORTEIO / SORTEÁVEIS */
+  --tam-texto-padrao: 0.95rem;                      /* Textos gerais */
+  --tam-texto-pequeno: 0.8rem;                      /* Legendas e dicas */
+
+  /* --------------------------------------------------------------------------
+     7. DIMENSÕES, ESPAÇAMENTOS E BORDAS ARREDONDADAS
+     -------------------------------------------------------------------------- */
+  --largura-maxima: 1440px;             /* Largura máxima do app (otimizada para projeção) */
+  --espacamento-topo-cabecalho: 3.1rem; /* Distância do cabeçalho até o topo da tela */
+  --largura-menu-lateral: 290px;        /* Largura da barra lateral esquerda */
+  --raio-card: 16px;                    /* Arredondamento dos cartões principais */
+  --raio-item: 12px;                    /* Arredondamento dos chips de nomes e inputs */
+  --tamanho-qrcode: 185px;              /* Largura/altura do quadrado branco do QR Code */
+
+  /* --------------------------------------------------------------------------
+     8. TEMPOS DE ANIMAÇÃO (em segundos)
+     -------------------------------------------------------------------------- */
+  --tempo-fade-nome: 0.65s;             /* Velocidade com que cada nome surge devagar */
+  --tempo-fade-sorteado: 0.55s;         /* Velocidade do nome sumindo de "Sorteado da Vez" */
+  --transicao-padrao: 0.22s ease;       /* Hover suave em botões e bordas */
+}
+
+/* ============================================================================
+   RESET E CONFIGURAÇÕES GLOBAIS
+   ============================================================================ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  min-height: 100%;
+  background-color: var(--cor-fundo-base);
+  color: var(--cor-texto-principal);
+  font-family: var(--fonte-principal);
+  font-size: var(--tam-texto-padrao);
+  overflow-x: hidden;
+}
+
+/* ============================================================================
+   FUNDO ANIMADO — "LANTERNA DE LAVA" EM TONS DE AZUL ESCURO COM BLUR
+   Três manchas suaves desfocadas flutuam lentamente pelo fundo da tela.
+   ============================================================================ */
+.fundo-lava {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--cor-fundo-base);
+}
+
+.lava-bolha {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(115px);
+  opacity: var(--opacidade-lava);
+  will-change: transform;
+}
+
+.lava-1 {
+  width: 56vw;
+  height: 56vw;
+  max-width: 760px;
+  max-height: 760px;
+  background: radial-gradient(circle, var(--cor-lava-1) 0%, transparent 72%);
+  top: -18%;
+  left: -12%;
+  animation: flutuarLava1 24s ease-in-out infinite alternate;
+}
+
+.lava-2 {
+  width: 52vw;
+  height: 52vw;
+  max-width: 720px;
+  max-height: 720px;
+  background: radial-gradient(circle, var(--cor-lava-2) 0%, transparent 72%);
+  bottom: -20%;
+  right: -10%;
+  animation: flutuarLava2 29s ease-in-out infinite alternate;
+}
+
+.lava-3 {
+  width: 44vw;
+  height: 44vw;
+  max-width: 620px;
+  max-height: 620px;
+  background: radial-gradient(circle, var(--cor-lava-3) 0%, transparent 72%);
+  top: 28%;
+  left: 34%;
+  animation: flutuarLava3 21s ease-in-out infinite alternate;
+}
+
+@keyframes flutuarLava1 {
+  0%   { transform: translate(0, 0) scale(1); }
+  50%  { transform: translate(16vw, 12vh) scale(1.12); }
+  100% { transform: translate(6vw, 24vh) scale(0.95); }
+}
+
+@keyframes flutuarLava2 {
+  0%   { transform: translate(0, 0) scale(1.05); }
+  50%  { transform: translate(-18vw, -14vh) scale(0.92); }
+  100% { transform: translate(-8vw, -26vh) scale(1.14); }
+}
+
+@keyframes flutuarLava3 {
+  0%   { transform: translate(0, 0) scale(0.95); }
+  50%  { transform: translate(-14vw, 14vh) scale(1.16); }
+  100% { transform: translate(12vw, -12vh) scale(1); }
+}
+
+/* ============================================================================
+   SISTEMA DE TELAS (Alternância entre Tela 1, Tela 2, Tela 3 e Inscritos)
+   ============================================================================ */
+.tela {
+  position: relative;
+  z-index: 1;
+  display: none;
+  min-height: 100vh;
+}
+
+.tela.ativa {
+  display: flex;
+  animation: surgirTela 0.35s ease;
+}
+
+@keyframes surgirTela {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* ============================================================================
+   LOGOTIPO "BINGO MAK" E CABEÇALHO SUPERIOR (TELAS 2 E 3)
+   ============================================================================ */
+.logo-marca {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.32em;
+  font-size: var(--tam-logo-topo);
+  letter-spacing: 0.04em;
+  user-select: none;
+}
+
+.logo-leve {
+  font-weight: 300;
+  color: var(--cor-texto-principal);
+}
+
+.logo-forte {
+  font-weight: 800;
+  color: var(--cor-texto-principal);
+}
+
+.topo-app {
+  width: 100%;
+  max-width: var(--largura-maxima);
+  margin: 0 auto 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.topo-esquerda {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+/* Botão de 3 pontos verticais (menu lateral e opções da lista) */
+.btn-tres-pontos {
+  width: 34px;
+  height: 38px;
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: background-color var(--transicao-padrao), transform var(--transicao-padrao);
+}
+
+.btn-tres-pontos span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cor-texto-principal);
+  transition: background-color var(--transicao-padrao);
+}
+
+.btn-tres-pontos:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.btn-pontos-amarelo span {
+  background: var(--cor-amarelo-ouro);
+}
+
+.btn-pontos-amarelo:hover {
+  background: rgba(245, 200, 22, 0.14);
+}
+
+/* ============================================================================
+   BARRA LATERAL ESQUERDA (MENU DRAWER)
+   ============================================================================ */
+.menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(5, 8, 14, 0.62);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.menu-overlay.aberto {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.menu-lateral {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 50;
+  width: var(--largura-menu-lateral);
+  max-width: 82vw;
+  background: rgba(14, 20, 30, 0.96);
+  border-right: 1px solid var(--cor-borda-sutil);
+  padding: 1.5rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  transform: translateX(-100%);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 16px 0 40px rgba(0, 0, 0, 0.45);
+}
+
+.menu-lateral.aberto {
+  transform: translateX(0);
+}
+
+.menu-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--cor-borda-sutil);
+}
+
+.logo-pequena {
+  font-size: 1.3rem;
+}
+
+.btn-icone {
+  background: transparent;
+  border: none;
+  color: var(--cor-texto-secundario);
+  font-size: 1.8rem;
+  line-height: 1;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color var(--transicao-padrao), color var(--transicao-padrao);
+}
+
+.btn-icone:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--cor-texto-principal);
+}
+
+.menu-navegacao {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.menu-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--cor-texto-principal);
+  font-family: var(--fonte-principal);
+  font-size: 0.96rem;
+  font-weight: 500;
+  padding: 0.8rem 1rem;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background-color var(--transicao-padrao), border-color var(--transicao-padrao), color var(--transicao-padrao);
+}
+
+.menu-item:hover {
+  background: rgba(245, 200, 22, 0.1);
+  border-color: rgba(245, 200, 22, 0.28);
+  color: var(--cor-amarelo-ouro);
+}
+
+.menu-divisor {
+  border: none;
+  border-top: 1px solid var(--cor-borda-sutil);
+  margin: 0.65rem 0;
+}
+
+/* Itens ainda sem reação (Trocar tema / Configurações) */
+.menu-item-futuro {
+  color: var(--cor-texto-secundario);
+}
+
+.menu-item-futuro:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--cor-texto-principal);
+}
+
+/* Rodapé fixado ao fim da barra lateral esquerda (botão "Sair e zerar") */
+.menu-rodape {
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid var(--cor-borda-sutil);
+}
+
+.menu-item-perigo {
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.3);
+  background: rgba(239, 68, 68, 0.08);
+  text-align: center;
+  font-weight: 600;
+}
+
+.menu-item-perigo:hover {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: var(--cor-vermelho-alerta);
+  color: #ffffff;
+  transform: scale(1.02);
+  filter: brightness(1.1);
+}
+
+/* ============================================================================
+   TELA 1: ENTRADA (BINGO MAK + BOTÃO INICIAR + TOPO DO GLOBO GIRANDO)
+   ============================================================================ */
+.tela-entrada {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1.25rem 0;
+  overflow: hidden;
+}
+
+.entrada-conteudo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.75rem;
+  margin-bottom: 11rem; /* Espaço para o topo do globo na parte inferior */
+  z-index: 2;
+}
+
+.logo-entrada {
+  font-size: var(--tam-logo-entrada);
+  letter-spacing: 0.05em;
+}
+
+/* Botão amarelo retangular arredondado "INICIAR" da Tela 1 */
+.btn-iniciar-entrada {
+  background: var(--cor-amarelo-vibrante);
+  color: var(--cor-amarelo-texto-escuro);
+  font-family: var(--fonte-destaque);
+  font-size: clamp(1.7rem, 3vw, 2.3rem);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  border: none;
+  border-radius: 16px;
+  padding: 0.95rem 4.2rem;
+  cursor: pointer;
+  box-shadow: 0 12px 32px rgba(246, 241, 74, 0.22);
+  transition: transform var(--transicao-padrao), box-shadow var(--transicao-padrao), filter var(--transicao-padrao);
+}
+
+.btn-iniciar-entrada:hover {
+  transform: scale(1.04);
+  box-shadow: 0 18px 40px rgba(246, 241, 74, 0.38);
+  filter: brightness(1.12);
+}
+
+.btn-iniciar-entrada:active {
+  transform: scale(0.98);
+}
+
+/* Container fixado na base da Tela 1 onde o topo do globo gira */
+.entrada-globo-wrap {
+  position: fixed;
+  bottom: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(620px, 95vw);
+  pointer-events: none;
+  z-index: 1;
+}
+
+#canvas-globo-entrada {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* ============================================================================
+   TELA 2: ORGANIZAÇÃO DE SORTEIO
+   ============================================================================ */
+.tela-organizacao {
+  flex-direction: column;
+  padding: var(--espacamento-topo-cabecalho) clamp(1.25rem, 3.2vw, 2.8rem) 2rem;
+}
+
+.organizacao-grid {
+  width: 100%;
+  max-width: var(--largura-maxima);
+  margin: 0 auto;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 365px 1fr;
+  gap: 1.5rem;
+  align-items: stretch;
+}
+
+/* --- Cartão Esquerdo: Formulário de Nome + QR Code --- */
+.card-organizar {
+  background: var(--cor-card-fundo);
+  border: 1.5px solid var(--cor-borda-branca);
+  border-radius: var(--raio-card);
+  padding: 1.65rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  backdrop-filter: blur(8px);
+}
+
+.titulo-organizar {
+  font-size: var(--tam-titulo-secao);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: var(--cor-texto-principal);
+}
+
+.linha-sutil {
+  height: 1px;
+  background: var(--cor-borda-sutil);
+  margin: 0.75rem 0 1.25rem;
+}
+
+.rotulo-nome {
+  font-size: 0.9rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: var(--cor-texto-principal);
+  margin-bottom: 0.55rem;
+}
+
+.input-nome {
+  width: 100%;
+  height: 52px;
+  padding: 0 1rem;
+  border-radius: var(--raio-item);
+  border: 1.5px solid var(--cor-borda-branca);
+  background: var(--cor-input-fundo);
+  color: var(--cor-texto-principal);
+  font-family: var(--fonte-principal);
+  font-size: 1rem;
+  transition: border-color var(--transicao-padrao), box-shadow var(--transicao-padrao);
+}
+
+.input-nome:focus {
+  outline: none;
+  border-color: var(--cor-amarelo-ouro);
+  box-shadow: 0 0 0 3px rgba(245, 200, 22, 0.2);
+}
+
+.input-nome::placeholder {
+  color: rgba(184, 194, 209, 0.45);
+  font-size: 0.85rem;
+}
+
+.aviso-cadastro {
+  min-height: 1.25rem;
+  margin-top: 0.45rem;
+  font-size: 0.78rem;
+  color: var(--cor-amarelo-ouro);
+}
+
+.texto-qrcode {
+  margin-top: 0.75rem;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  letter-spacing: 0.03em;
+  color: var(--cor-texto-principal);
+}
+
+/* Quadrado branco arredondado onde o QR Code aparece */
+.qrcode-box {
+  width: var(--tamanho-qrcode);
+  height: var(--tamanho-qrcode);
+  margin: 1.35rem auto 0.65rem;
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
+  transition: transform var(--transicao-padrao), box-shadow var(--transicao-padrao);
+}
+
+.qrcode-box:hover {
+  transform: scale(1.03);
+  filter: brightness(1.06);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+}
+
+.qrcode-alvo {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qrcode-alvo img,
+.qrcode-alvo canvas {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain;
+}
+
+.qrcode-dica {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--cor-texto-secundario);
+}
+
+/* --- Cartão Direito: Lista de Sorteáveis --- */
+.card-sorteaveis {
+  background: var(--cor-card-fundo);
+  border: 1.5px solid var(--cor-amarelo-ouro);
+  border-radius: var(--raio-card);
+  padding: 1.4rem 1.55rem;
+  display: flex;
+  flex-direction: column;
+  backdrop-filter: blur(8px);
+  min-height: 520px;
+}
+
+.sorteaveis-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.sorteaveis-titulo-grupo {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.titulo-sorteaveis {
+  font-size: var(--tam-titulo-secao);
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  color: var(--cor-amarelo-ouro);
+}
+
+.badge-qtd {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--cor-amarelo-ouro);
+  background: rgba(245, 200, 22, 0.14);
+  border: 1px solid rgba(245, 200, 22, 0.4);
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+}
+
+.sorteaveis-acoes {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+/* Menu suspenso dos 3 pontos ao lado esquerdo do botão INICIAR */
+.dropdown-wrap {
+  position: relative;
+}
+
+.dropdown-lista {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 245px;
+  background: #131c2b;
+  border: 1px solid rgba(245, 200, 22, 0.45);
+  border-radius: 12px;
+  padding: 0.4rem;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  z-index: 20;
+}
+
+.dropdown-lista.aberto {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.dropdown-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: var(--cor-texto-principal);
+  font-family: var(--fonte-principal);
+  font-size: 0.86rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color var(--transicao-padrao), color var(--transicao-padrao);
+}
+
+.dropdown-item:hover {
+  background: rgba(245, 200, 22, 0.14);
+  color: var(--cor-amarelo-ouro);
+}
+
+/* ----------------------------------------------------------------------------
+   BOTÃO INICIAR COM ANIMAÇÃO DE ONDA SONORA (9 BARRAS VERTICAIS)
+   - Sem nomes: barras estáticas, botão desabilitado.
+   - Com 1+ nomes (classe ".ativo"): barras oscilam entre altura mín e máx.
+   ---------------------------------------------------------------------------- */
+.btn-iniciar-onda {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 0.6rem 1.35rem;
+  border-radius: 12px;
+  border: 1.5px solid var(--cor-amarelo-ouro);
+  background: rgba(245, 200, 22, 0.18);
+  color: var(--cor-amarelo-ouro);
+  font-family: var(--fonte-destaque);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background-color var(--transicao-padrao), box-shadow var(--transicao-padrao), opacity var(--transicao-padrao);
+}
+
+.btn-iniciar-onda:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-iniciar-onda.ativo:hover {
+  background: rgba(245, 200, 22, 0.3);
+  box-shadow: 0 0 24px rgba(245, 200, 22, 0.32);
+  transform: scale(1.04);
+  filter: brightness(1.14);
+}
+
+.onda-sonora {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+}
+
+/* Alturas iniciais simétricas das 9 barras (igual ao layout do Figma) */
+.onda-sonora i {
+  display: block;
+  width: 2.5px;
+  border-radius: 999px;
+  background: rgba(245, 200, 22, 0.85);
+  height: 12px;
+}
+
+.onda-sonora i:nth-child(1),
+.onda-sonora i:nth-child(9) { height: 6px; }
+.onda-sonora i:nth-child(2),
+.onda-sonora i:nth-child(8) { height: 14px; }
+.onda-sonora i:nth-child(3),
+.onda-sonora i:nth-child(7) { height: 22px; }
+.onda-sonora i:nth-child(4),
+.onda-sonora i:nth-child(6) { height: 16px; }
+.onda-sonora i:nth-child(5) { height: 22px; }
+
+/* Quando há pelo menos 1 nome (".ativo"), inicia a animação de onda de som! */
+.btn-iniciar-onda.ativo .onda-sonora i {
+  animation: ondaSom 1.15s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.11s);
+}
+
+@keyframes ondaSom {
+  0%, 100% { height: 6px; opacity: 0.65; }
+  50%      { height: 22px; opacity: 1; }
+}
+
+.linha-amarela {
+  height: 2px;
+  background: var(--cor-amarelo-ouro);
+  margin: 1rem 0 1.25rem;
+  border-radius: 999px;
+}
+
+/* Grade de 2 colunas com os chips de nomes cadastrados */
+.lista-sorteaveis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+  align-content: start;
+  max-height: 460px;
+  overflow-y: auto;
+  padding-right: 0.4rem;
+}
+
+/* Barra de rolagem branca limpa (fiel ao mockup) */
+.lista-sorteaveis::-webkit-scrollbar {
+  width: 6px;
+}
+.lista-sorteaveis::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 999px;
+}
+.lista-sorteaveis::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+}
+
+.estado-vazio-lista {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: var(--cor-texto-secundario);
+  padding: 3.5rem 1rem;
+  font-size: 0.92rem;
+}
+
+/* Card individual de cada nome na lista de sorteáveis */
+.item-sorteavel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.78rem 1rem;
+  border-radius: var(--raio-item);
+  border: 1.5px solid var(--cor-amarelo-ouro);
+  background: rgba(15, 21, 31, 0.78);
+  color: var(--cor-texto-principal);
+  transition: border-color var(--transicao-padrao), background-color var(--transicao-padrao),
+    opacity 0.35s ease, transform 0.35s ease;
+}
+
+.item-sorteavel:hover {
+  border-color: var(--cor-borda-azul);
+  background: rgba(34, 148, 230, 0.1);
+}
+
+/* Animação lenta: nome surge como se deixasse de ser transparente */
+.item-sorteavel.entrando {
+  animation: revelarTransparente var(--tempo-fade-nome) ease forwards;
+}
+
+@keyframes revelarTransparente {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Usado na ordenação alfabética: todos somem antes de reaparecer ordenados */
+.lista-sorteaveis.ocultando .item-sorteavel {
+  opacity: 0;
+  transform: scale(0.97);
+}
+
+.item-sorteavel-texto {
+  font-size: 0.96rem;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn-remover-item {
+  background: transparent;
+  border: none;
+  color: var(--cor-texto-principal);
+  font-size: 1rem;
+  font-weight: 400;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--transicao-padrao), color var(--transicao-padrao);
+}
+
+.btn-remover-item:hover {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+}
+
+/* ============================================================================
+   TELA 3: SORTEIO (LAYOUT COM SORTEADO DA VEZ, SORTEADOS E GLOBO)
+   ============================================================================ */
+.tela-sorteio {
+  flex-direction: column;
+  padding: var(--espacamento-topo-cabecalho) clamp(1.25rem, 3.2vw, 2.8rem) 2rem;
+}
+
+/* Botão do cronômetro de 18s ao lado direito de BINGO MAK */
+.btn-cronometro {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--cor-texto-principal);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  margin-left: 0.35rem;
+  transition: border-color var(--transicao-padrao), color var(--transicao-padrao),
+    background-color var(--transicao-padrao), transform var(--transicao-padrao);
+}
+
+.btn-cronometro:hover:not(:disabled) {
+  border-color: var(--cor-amarelo-ouro);
+  color: var(--cor-amarelo-ouro);
+  background: rgba(245, 200, 22, 0.16);
+  transform: scale(1.05);
+  filter: brightness(1.15);
+}
+
+.btn-cronometro.ativo {
+  border-color: var(--cor-amarelo-ouro);
+  color: var(--cor-amarelo-ouro);
+  background: rgba(245, 200, 22, 0.18);
+}
+
+.btn-cronometro:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Controles temporários (Pausar e Cancelar) ao lado do cronômetro */
+.controles-cronometro {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  padding: 5px;
+  margin: -5px;
+  pointer-events: none;
+  transform: translateX(-8px);
+  transition: max-width 0.28s ease, opacity 0.24s ease, transform 0.24s ease;
+}
+
+.controles-cronometro.visivel {
+  max-width: 120px;
+  opacity: 1;
+  overflow: visible;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+
+.btn-cronometro-acao {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(245, 200, 22, 0.55);
+  background: rgba(245, 200, 22, 0.14);
+  color: var(--cor-amarelo-globo);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--transicao-padrao), border-color var(--transicao-padrao),
+    color var(--transicao-padrao), transform var(--transicao-padrao), filter var(--transicao-padrao);
+}
+
+.btn-cronometro-acao:hover {
+  background: rgba(245, 200, 22, 0.3);
+  transform: scale(1.06);
+  filter: brightness(1.18);
+}
+
+.btn-cronometro-acao.pausado {
+  border-color: var(--cor-borda-azul);
+  background: rgba(34, 148, 230, 0.22);
+  color: #7dd3fc;
+}
+
+.btn-cronometro-cancelar {
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+}
+
+.btn-cronometro-cancelar:hover {
+  background: rgba(239, 68, 68, 0.28);
+  border-color: var(--cor-vermelho-alerta);
+  color: #ffffff;
+}
+
+.indicador-restantes {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--cor-texto-secundario);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--cor-borda-sutil);
+  padding: 0.38rem 0.85rem;
+  border-radius: 999px;
+}
+
+.sorteio-grid {
+  width: 100%;
+  max-width: var(--largura-maxima);
+  margin: 0 auto;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(320px, 460px) 1fr;
+  gap: 2rem;
+  align-items: start;
+  padding-top: 0.5rem;
+}
+
+/* --- Coluna Esquerda: Posição fixa no topo (evita saltos ao adicionar sorteados) --- */
+.coluna-resultados {
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+  justify-content: flex-start;
+  padding-top: 1.25rem;
+}
+
+/* Card "SORTEADO DA VEZ" com altura fixa para nunca deslocar o layout */
+.card-sorteado-vez {
+  height: 168px;
+  border-radius: 14px;
+  border: 2px solid var(--cor-borda-azul);
+  background: var(--cor-card-destaque);
+  padding: 1.25rem 1.6rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  position: relative;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+  transition: background 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease, transform 0.35s ease;
+}
+
+/* Destaque dourado forte quando um participante é sorteado (ótimo para projeção) */
+.card-sorteado-vez.destaque-dourado {
+  background: radial-gradient(
+    circle at 30% 22%,
+    var(--cor-destaque-claro) 0%,
+    var(--cor-destaque-meio) 54%,
+    var(--cor-destaque-sombra) 100%
+  );
+  border-color: var(--cor-amarelo-ouro);
+  box-shadow: 0 20px 50px rgba(245, 200, 22, 0.38), inset 0 0 0 2px rgba(255, 255, 255, 0.35);
+  animation: destacarCardDourado 0.55s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+@keyframes destacarCardDourado {
+  0%   { transform: scale(0.95); }
+  55%  { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+
+.rotulo-sorteado-vez {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.65);
+  margin-bottom: 0.35rem;
+  transition: color 0.35s ease;
+}
+
+.card-sorteado-vez.destaque-dourado .rotulo-sorteado-vez {
+  color: #78350f;
+}
+
+.valor-sorteado-vez {
+  font-family: var(--fonte-destaque);
+  font-size: clamp(2rem, 3.2vw, 2.85rem);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--cor-texto-principal);
+  transition: opacity var(--tempo-fade-sorteado) ease, transform var(--tempo-fade-sorteado) ease, color 0.35s ease;
+  word-break: break-word;
+  line-height: 1.15;
+}
+
+.card-sorteado-vez.destaque-dourado .valor-sorteado-vez {
+  color: var(--cor-destaque-texto);
+}
+
+.valor-sorteado-vez.vazio {
+  font-size: 1.2rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* Estado aplicado quando o usuário clica para sortear o próximo: some gradualmente */
+.valor-sorteado-vez.sumindo {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.ordem-sorteado-vez {
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--cor-amarelo-ouro);
+  min-height: 1.2rem;
+  padding: 0.12rem 0.75rem;
+  border-radius: 999px;
+  transition: opacity var(--tempo-fade-sorteado) ease, background-color 0.35s ease, color 0.35s ease;
+}
+
+.card-sorteado-vez.destaque-dourado .ordem-sorteado-vez {
+  color: #78350f;
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.ordem-sorteado-vez.sumindo {
+  opacity: 0;
+}
+
+/* Card "SORTEADOS" (Histórico com barra de rolagem à esquerda como no Figma) */
+.card-historico {
+  border-radius: 14px;
+  border: 1.5px solid var(--cor-borda-branca);
+  background: var(--cor-card-fundo);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  backdrop-filter: blur(8px);
+}
+
+.historico-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 1rem 1.25rem;
+  background: rgba(255, 255, 255, 0.07);
+  border-bottom: 1px solid var(--cor-borda-sutil);
+}
+
+.historico-cabecalho h3 {
+  font-family: var(--fonte-destaque);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.contador-historico {
+  position: absolute;
+  right: 1rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--cor-texto-secundario);
+  background: rgba(255, 255, 255, 0.08);
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+}
+
+/*
+  Altura fixa garante que o cabeçalho "SORTEADOS" e o card "SORTEADO DA VEZ"
+  nunca se movam quando novos participantes entram na lista.
+  direction: rtl coloca a barra de rolagem na LATERAL ESQUERDA (igual ao mockup).
+*/
+.lista-historico {
+  height: 365px;
+  overflow-y: auto;
+  direction: rtl;
+  padding: 0.6rem 0.9rem;
+}
+
+.lista-historico::-webkit-scrollbar {
+  width: 6px;
+}
+.lista-historico::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.06);
+}
+.lista-historico::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+}
+
+.historico-vazio {
+  direction: ltr;
+  text-align: center;
+  padding: 2.5rem 1rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-decoration: underline;
+  color: var(--cor-texto-secundario);
+}
+
+.item-historico {
+  direction: ltr;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  animation: revelarTransparente 0.55s ease;
+}
+
+.item-historico:last-child {
+  border-bottom: none;
+}
+
+.historico-numero {
+  min-width: 34px;
+  height: 28px;
+  padding: 0 0.45rem;
+  border-radius: 8px;
+  background: rgba(245, 200, 22, 0.16);
+  border: 1px solid rgba(245, 200, 22, 0.45);
+  color: var(--cor-amarelo-ouro);
+  font-family: var(--fonte-destaque);
+  font-size: 0.9rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.historico-nome {
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--cor-texto-principal);
+  word-break: break-word;
+}
+
+/* --- Coluna Direita: Globo de Hastes + Relógio 18s + Barra + Botão SORTEAR --- */
+.coluna-globo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.palco-globo {
+  position: relative;
+  width: min(740px, 95vw);
+  aspect-ratio: 720 / 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#canvas-globo-sorteio {
+  width: 100%;
+  height: 100%;
+  display: block;
+  transition: opacity 0.38s ease, transform 0.38s ease;
+}
+
+/* Quando o cronômetro está ativo, o globo encolhe suavemente dando lugar ao relógio */
+#canvas-globo-sorteio.modo-relogio {
+  opacity: 0;
+  transform: scale(0.82);
+}
+
+/* ----------------------------------------------------------------------------
+   CAMADA DO RELÓGIO TEMPORIZADOR DE 18 SEGUNDOS
+   Substitui o globo ao clicar no ícone do cronômetro (ampliado para projeção).
+   ---------------------------------------------------------------------------- */
+.camada-relogio {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(0.8);
+  pointer-events: none;
+  transition: opacity 0.38s ease, transform 0.38s ease;
+}
+
+.camada-relogio.ativo {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.relogio-anel {
+  position: relative;
+  width: 430px;
+  height: 430px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(28, 38, 56, 0.95), rgba(11, 16, 24, 0.98));
+  box-shadow: 0 22px 55px rgba(0, 0, 0, 0.55), inset 0 0 0 2px rgba(253, 224, 104, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.25s ease;
+}
+
+.relogio-anel.pausado .relogio-numero {
+  opacity: 0.72;
+}
+
+.relogio-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.relogio-trilha {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.12);
+  stroke-width: 10;
+}
+
+.relogio-progresso {
+  fill: none;
+  stroke: var(--cor-amarelo-globo);
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-dasharray: 603.19; /* 2 * PI * 96 */
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.95s linear, stroke 0.25s ease;
+}
+
+.relogio-centro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.relogio-etiqueta {
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--cor-texto-secundario);
+}
+
+.relogio-numero {
+  font-family: var(--fonte-destaque);
+  font-size: 7.4rem;
+  font-weight: 700;
+  line-height: 1;
+  margin: 0.1rem 0;
+  color: var(--cor-amarelo-globo);
+  transition: color 0.22s ease, opacity 0.22s ease;
+}
+
+.relogio-unidade {
+  font-size: 0.85rem;
+  letter-spacing: 0.15em;
+  color: var(--cor-texto-secundario);
+}
+
+/* 3 piscadas rápidas antes de começar a contagem de 18s */
+.relogio-numero.piscando {
+  animation: piscarRelogio 0.28s ease-in-out 3;
+}
+
+@keyframes piscarRelogio {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.12; transform: scale(0.95); }
+}
+
+/* Estado final (0 segundos): números e anel ficam vermelhos antes de voltar ao globo */
+.relogio-anel.finalizado .relogio-numero {
+  color: var(--cor-vermelho-alerta);
+  text-shadow: 0 0 24px rgba(239, 68, 68, 0.55);
+}
+
+.relogio-anel.finalizado .relogio-progresso {
+  stroke: var(--cor-vermelho-alerta);
+}
+
+/* Barra horizontal fina embaixo da base do globo (progresso dos 4s) */
+.barra-giro-trilha {
+  width: min(510px, 88vw);
+  height: 11px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin: 0.35rem 0 1.35rem;
+}
+
+.barra-giro-preenchimento {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--cor-ambar-botao), var(--cor-amarelo-globo));
+  border-radius: 999px;
+  transition: width 0.05s linear;
+}
+
+/* Botão principal SORTEAR (âmbar/dourado igual ao mockup) */
+.btn-sortear {
+  min-width: 245px;
+  padding: 0.95rem 2.8rem;
+  border: none;
+  border-radius: 14px;
+  background: var(--cor-ambar-botao);
+  color: #ffffff;
+  font-family: var(--fonte-destaque);
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 12px 28px rgba(194, 133, 18, 0.32);
+  transition: background-color var(--transicao-padrao), transform var(--transicao-padrao),
+    box-shadow var(--transicao-padrao), opacity var(--transicao-padrao);
+}
+
+.btn-sortear:hover:not(:disabled) {
+  background: var(--cor-ambar-hover);
+  transform: scale(1.04);
+  filter: brightness(1.14);
+  box-shadow: 0 16px 36px rgba(217, 151, 26, 0.5);
+}
+
+.btn-sortear:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn-sortear:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ============================================================================
+   TELA 4 (PÁGINA DO QR CODE): LISTA PÚBLICA DE INSCRITOS
+   ============================================================================ */
+.tela-inscritos {
+  justify-content: center;
+  padding: 2rem 1.25rem;
+}
+
+.inscritos-container {
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.inscritos-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.btn-voltar-inscritos {
+  background: transparent;
+  border: 1.5px solid var(--cor-amarelo-ouro);
+  color: var(--cor-amarelo-ouro);
+  font-family: var(--fonte-principal);
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding: 0.5rem 1rem;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background-color var(--transicao-padrao);
+}
+
+.btn-voltar-inscritos:hover {
+  background: rgba(245, 200, 22, 0.14);
+}
+
+.card-inscritos {
+  background: var(--cor-card-fundo);
+  border: 1.5px solid var(--cor-amarelo-ouro);
+  border-radius: var(--raio-card);
+  padding: 1.75rem;
+  backdrop-filter: blur(8px);
+}
+
+.card-inscritos h2 {
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--cor-amarelo-ouro);
+  letter-spacing: 0.04em;
+}
+
+.subtitulo-inscritos {
+  margin-top: 0.25rem;
+  font-size: 0.88rem;
+  color: var(--cor-texto-secundario);
+}
+
+.ul-inscritos {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 0.7rem;
+}
+
+.ul-inscritos li {
+  padding: 0.7rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid rgba(245, 200, 22, 0.45);
+  background: rgba(15, 21, 31, 0.75);
+  text-transform: uppercase;
+  font-size: 0.92rem;
+  letter-spacing: 0.03em;
+}
+
+/* ============================================================================
+   RESPONSIVIDADE (Tablets e Celulares)
+   ============================================================================ */
+@media (max-width: 980px) {
+  .organizacao-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sorteio-grid {
+    grid-template-columns: 1fr;
+    gap: 1.6rem;
+  }
+
+  .coluna-globo {
+    order: -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .lista-sorteaveis {
+    grid-template-columns: 1fr;
+  }
+
+  .relogio-anel {
+    width: 280px;
+    height: 280px;
+  }
+
+  .relogio-numero {
+    font-size: 5.2rem;
+  }
+}
