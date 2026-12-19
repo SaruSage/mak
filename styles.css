@@ -72,7 +72,7 @@
   --largura-menu-lateral: 290px;        /* Largura da barra lateral esquerda */
   --raio-card: 16px;                    /* Arredondamento dos cartões principais */
   --raio-item: 12px;                    /* Arredondamento dos chips de nomes e inputs */
-  --tamanho-qrcode: 185px;              /* Largura/altura do quadrado branco do QR Code */
+  --tamanho-qrcode: 260px;              /* Largura/altura ampliada do quadrado branco do QR Code */
 
   /* --------------------------------------------------------------------------
      8. TEMPOS DE ANIMAÇÃO (em segundos)
@@ -183,6 +183,7 @@ body {
   z-index: 1;
   display: none;
   min-height: 100vh;
+  min-height: 100dvh; /* Adapta-se à altura real do celular (considerando a barra de endereço) */
 }
 
 .tela.ativa {
@@ -231,6 +232,49 @@ body {
   display: flex;
   align-items: center;
   gap: 0.85rem;
+}
+
+.topo-direita {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* Botão de Tela Cheia — exibido apenas na versão para celular/tablet (<= 980px) */
+.btn-tela-cheia {
+  display: none;
+  align-items: center;
+  gap: 0.45rem;
+  height: 38px;
+  padding: 0 0.75rem;
+  border-radius: 10px;
+  border: 1.5px solid rgba(245, 200, 22, 0.5);
+  background: rgba(245, 200, 22, 0.12);
+  color: var(--cor-amarelo-globo);
+  font-family: var(--fonte-principal);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--transicao-padrao), transform var(--transicao-padrao),
+    filter var(--transicao-padrao);
+}
+
+.btn-tela-cheia:hover {
+  background: rgba(245, 200, 22, 0.24);
+  transform: scale(1.04);
+  filter: brightness(1.12);
+}
+
+.btn-tela-cheia .icone-fs-sair {
+  display: none;
+}
+
+.btn-tela-cheia.em-tela-cheia .icone-fs-entrar {
+  display: none;
+}
+
+.btn-tela-cheia.em-tela-cheia .icone-fs-sair {
+  display: block;
 }
 
 /* Botão de 3 pontos verticais (menu lateral e opções da lista) */
@@ -490,7 +534,7 @@ body {
   margin: 0 auto;
   flex: 1;
   display: grid;
-  grid-template-columns: 365px 1fr;
+  grid-template-columns: 390px 1fr;
   gap: 1.5rem;
   align-items: stretch;
 }
@@ -566,20 +610,20 @@ body {
   color: var(--cor-texto-principal);
 }
 
-/* Quadrado branco arredondado onde o QR Code aparece */
+/* Quadrado branco arredondado ampliado onde o QR Code aparece */
 .qrcode-box {
   width: var(--tamanho-qrcode);
   height: var(--tamanho-qrcode);
-  margin: 1.35rem auto 0.65rem;
+  margin: 1.25rem auto 0.7rem;
   background: #ffffff;
-  border-radius: 14px;
-  padding: 12px;
+  border-radius: 16px;
+  padding: 15px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
-  transition: transform var(--transicao-padrao), box-shadow var(--transicao-padrao);
+  transition: transform var(--transicao-padrao), box-shadow var(--transicao-padrao), filter var(--transicao-padrao);
 }
 
 .qrcode-box:hover {
@@ -1355,6 +1399,11 @@ body {
   transition: color 0.22s ease, opacity 0.22s ease;
 }
 
+/* Ajuste automático quando o cronômetro mostra minutos e segundos (MM:SS) */
+.relogio-numero.formato-mmss {
+  font-size: 5.2rem;
+}
+
 .relogio-unidade {
   font-size: 0.85rem;
   letter-spacing: 0.15em;
@@ -1512,26 +1561,364 @@ body {
 }
 
 /* ============================================================================
-   RESPONSIVIDADE (Tablets e Celulares)
+   TELA 5: CONFIGURAÇÕES (SLIDERS DE TEMPO + SALVAR + RESTAURAR PADRÃO)
+   ============================================================================ */
+.tela-configuracoes {
+  flex-direction: column;
+  padding: var(--espacamento-topo-cabecalho) clamp(1.25rem, 3.2vw, 2.8rem) 2.5rem;
+}
+
+.config-container {
+  width: 100%;
+  max-width: 780px;
+  margin: 0.5rem auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+}
+
+.card-config {
+  background: var(--cor-card-fundo);
+  border: 1.5px solid var(--cor-amarelo-ouro);
+  border-radius: var(--raio-card);
+  padding: 2rem clamp(1.25rem, 3vw, 2.25rem);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.35);
+}
+
+.config-cabecalho h2 {
+  font-size: var(--tam-titulo-secao);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--cor-amarelo-ouro);
+}
+
+.config-subtitulo {
+  margin-top: 0.3rem;
+  font-size: 0.9rem;
+  color: var(--cor-texto-secundario);
+}
+
+.config-bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0.4rem 0;
+}
+
+.config-bloco-topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.25rem;
+  flex-wrap: nowrap;
+}
+
+.config-bloco-topo > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.config-label {
+  display: block;
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--cor-texto-principal);
+}
+
+.config-descricao {
+  margin-top: 0.25rem;
+  font-size: 0.84rem;
+  color: var(--cor-texto-secundario);
+}
+
+.config-badge-valor {
+  font-family: var(--fonte-destaque);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--cor-amarelo-globo);
+  background: rgba(245, 200, 22, 0.14);
+  border: 1px solid rgba(245, 200, 22, 0.45);
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.slider-subbloco {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.25rem;
+}
+
+.slider-sublabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.86rem;
+  color: var(--cor-texto-secundario);
+}
+
+.slider-sublabel strong {
+  color: var(--cor-texto-principal);
+}
+
+.slider-grupo {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.slider-extremo {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--cor-texto-secundario);
+  min-width: 32px;
+  text-align: center;
+}
+
+/* Barra de arrastar personalizada (input type="range") */
+.slider-custom {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  outline: none;
+  cursor: pointer;
+}
+
+.slider-custom::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--cor-amarelo-globo);
+  border: 2.5px solid #5a2b03;
+  box-shadow: 0 0 12px rgba(245, 200, 22, 0.45);
+  cursor: pointer;
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.slider-custom::-webkit-slider-thumb:hover {
+  transform: scale(1.14);
+  filter: brightness(1.12);
+}
+
+.slider-custom::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--cor-amarelo-globo);
+  border: 2.5px solid #5a2b03;
+  box-shadow: 0 0 12px rgba(245, 200, 22, 0.45);
+  cursor: pointer;
+}
+
+.status-config {
+  min-height: 1.4rem;
+  margin-top: 1.15rem;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--cor-amarelo-globo);
+}
+
+.status-config.salvo {
+  color: #34d399;
+}
+
+.config-acoes {
+  margin-top: 1.15rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.btn-config-padrao {
+  background: transparent;
+  border: 1.5px solid var(--cor-borda-sutil);
+  color: var(--cor-texto-principal);
+  font-family: var(--fonte-principal);
+  font-size: 0.92rem;
+  font-weight: 600;
+  padding: 0.78rem 1.35rem;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background-color var(--transicao-padrao), border-color var(--transicao-padrao),
+    transform var(--transicao-padrao), filter var(--transicao-padrao);
+}
+
+.btn-config-padrao:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.45);
+  transform: scale(1.03);
+  filter: brightness(1.12);
+}
+
+.btn-config-salvar {
+  background: var(--cor-ambar-botao);
+  border: none;
+  color: #ffffff;
+  font-family: var(--fonte-destaque);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  padding: 0.82rem 1.8rem;
+  border-radius: 12px;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(194, 133, 18, 0.3);
+  transition: background-color var(--transicao-padrao), transform var(--transicao-padrao),
+    filter var(--transicao-padrao), box-shadow var(--transicao-padrao);
+}
+
+.btn-config-salvar:hover {
+  background: var(--cor-ambar-hover);
+  transform: scale(1.04);
+  filter: brightness(1.14);
+  box-shadow: 0 14px 30px rgba(217, 151, 26, 0.42);
+}
+
+/* Card de instruções "Como colocar em tela cheia" no fim de Configurações */
+.card-guia-telacheia {
+  border-color: var(--cor-borda-sutil);
+}
+
+.card-guia-telacheia h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--cor-amarelo-globo);
+}
+
+.guia-dispositivos-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.guia-dispositivo {
+  background: rgba(15, 21, 31, 0.72);
+  border: 1px solid var(--cor-borda-sutil);
+  border-radius: 12px;
+  padding: 1rem 1.05rem;
+}
+
+.guia-dispositivo h4 {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--cor-texto-principal);
+  margin-bottom: 0.45rem;
+}
+
+.guia-dispositivo p {
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--cor-texto-secundario);
+}
+
+.guia-dispositivo strong {
+  color: var(--cor-texto-principal);
+}
+
+/* ============================================================================
+   RESPONSIVIDADE (Tablets e Celulares — Aproveitamento de Tela Inteira)
    ============================================================================ */
 @media (max-width: 980px) {
+  /* Exibe o botão de Tela Cheia no cabeçalho em celulares e tablets */
+  .btn-tela-cheia {
+    display: inline-flex;
+  }
+
   .organizacao-grid {
     grid-template-columns: 1fr;
   }
 
   .sorteio-grid {
     grid-template-columns: 1fr;
-    gap: 1.6rem;
+    gap: 1.4rem;
   }
 
   .coluna-globo {
     order: -1;
   }
+
+  .guia-dispositivos-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 600px) {
+  /* Margens reduzidas + suporte a notch (safe-area) para ocupar a tela inteira do celular */
+  .tela-organizacao,
+  .tela-sorteio,
+  .tela-configuracoes {
+    padding: calc(1rem + env(safe-area-inset-top)) 0.85rem calc(1.35rem + env(safe-area-inset-bottom));
+  }
+
+  .tela-entrada {
+    padding: calc(1.25rem + env(safe-area-inset-top)) 1rem 0;
+  }
+
+  .topo-app {
+    margin-bottom: 0.95rem;
+  }
+
+  .btn-tela-cheia-texto {
+    display: none; /* No celular estreito mostra apenas o ícone limpo */
+  }
+
+  .btn-tela-cheia {
+    width: 38px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .indicador-restantes {
+    font-size: 0.74rem;
+    padding: 0.32rem 0.65rem;
+  }
+
+  .card-organizar,
+  .card-sorteaveis,
+  .card-config {
+    padding: 1.15rem 1rem;
+  }
+
+  .card-sorteaveis {
+    min-height: auto;
+  }
+
   .lista-sorteaveis {
     grid-template-columns: 1fr;
+    max-height: 360px;
+  }
+
+  :root {
+    --tamanho-qrcode: 225px;
+  }
+
+  .palco-globo {
+    width: 100%;
+  }
+
+  .coluna-resultados {
+    padding-top: 0;
+    gap: 1rem;
+  }
+
+  .card-sorteado-vez {
+    height: 136px;
+    padding: 1rem;
+  }
+
+  .lista-historico {
+    height: 230px;
   }
 
   .relogio-anel {
@@ -1541,5 +1928,28 @@ body {
 
   .relogio-numero {
     font-size: 5.2rem;
+  }
+
+  .relogio-numero.formato-mmss {
+    font-size: 3.8rem;
+  }
+
+  .config-bloco-topo {
+    gap: 0.75rem;
+  }
+
+  .config-badge-valor {
+    font-size: 0.9rem;
+    padding: 0.28rem 0.65rem;
+  }
+
+  .config-acoes {
+    justify-content: stretch;
+  }
+
+  .btn-config-padrao,
+  .btn-config-salvar {
+    flex: 1;
+    text-align: center;
   }
 }

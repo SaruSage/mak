@@ -14,11 +14,18 @@
    ============================================================================ */
 
 // ============================================================================
-// 1. CONFIGURAÇÕES GERAIS
+// 1. CONFIGURAÇÕES GERAIS E PADRÕES
 // ============================================================================
+const CONFIG_PADRAO = {
+  DURACAO_GIRO_SEG: 4,         // Padrão: 4 segundos de giro do globo
+  TEMPO_RELOGIO_SEG: 18,       // Padrão: 18 segundos no cronômetro
+};
+
+const CHAVE_STORAGE_CONFIG = 'bingo_mak_config_v1';
+
 const CONFIG = {
-  DURACAO_GIRO_MS: 4000,       // Duração exata do giro do globo: 4 segundos
-  TEMPO_RELOGIO_SEG: 18,       // Temporizador do cronômetro: 18 segundos
+  DURACAO_GIRO_MS: CONFIG_PADRAO.DURACAO_GIRO_SEG * 1000,
+  TEMPO_RELOGIO_SEG: CONFIG_PADRAO.TEMPO_RELOGIO_SEG,
   CORES_BOLINHAS: [
     '#ef4444', // Vermelho
     '#f59e0b', // Dourado
@@ -39,15 +46,18 @@ const elTelaEntrada = document.getElementById('tela-entrada');
 const elTelaOrganizacao = document.getElementById('tela-organizacao');
 const elTelaSorteio = document.getElementById('tela-sorteio');
 const elTelaInscritos = document.getElementById('tela-inscritos');
+const elTelaConfiguracoes = document.getElementById('tela-configuracoes');
 
 // Menu Lateral (Drawer)
 const elMenuOverlay = document.getElementById('menu-overlay');
 const elMenuLateral = document.getElementById('menu-lateral');
 const elBtnFecharMenu = document.getElementById('btn-fechar-menu');
 const elBotoesAbrirMenu = document.querySelectorAll('.js-abrir-menu');
+const elBotoesTelaCheia = document.querySelectorAll('.js-btn-tela-cheia');
 const elMenuIrInicio = document.getElementById('menu-ir-inicio');
 const elMenuIrOrganizacao = document.getElementById('menu-ir-organizacao');
 const elMenuReiniciarSorteio = document.getElementById('menu-reiniciar-sorteio');
+const elMenuConfiguracoes = document.getElementById('menu-configuracoes');
 const elMenuSairZerar = document.getElementById('menu-sair-zerar');
 
 // Tela 1 (Entrada)
@@ -87,17 +97,31 @@ const elBtnSortear = document.getElementById('btn-sortear');
 const canvasSorteio = document.getElementById('canvas-globo-sorteio');
 const ctxSorteio = canvasSorteio.getContext('2d');
 
-// Relógio de 18 segundos
+// Relógio de 18 segundos (ou tempo configurado)
 const elCamadaRelogio = document.getElementById('camada-relogio');
 const elRelogioAnel = document.getElementById('relogio-anel');
 const elRelogioProgresso = document.getElementById('relogio-progresso');
 const elRelogioEtiqueta = document.getElementById('relogio-etiqueta');
 const elRelogioNumero = document.getElementById('relogio-numero');
+const elRelogioUnidade = document.getElementById('relogio-unidade');
 
 // Tela 4 (Lista Pública via QR Code)
 const elBtnVoltarInscritos = document.getElementById('btn-voltar-inscritos');
 const elSubtituloInscritos = document.getElementById('subtitulo-inscritos');
 const elUlInscritos = document.getElementById('ul-inscritos');
+
+// Tela 5 (Configurações)
+const elBtnVoltarConfig = document.getElementById('btn-voltar-config');
+const elSliderDuracaoSorteio = document.getElementById('slider-duracao-sorteio');
+const elValorSliderSorteio = document.getElementById('valor-slider-sorteio');
+const elSliderCronometroMin = document.getElementById('slider-cronometro-min');
+const elSliderCronometroSeg = document.getElementById('slider-cronometro-seg');
+const elLabelCronometroMin = document.getElementById('label-cronometro-min');
+const elLabelCronometroSeg = document.getElementById('label-cronometro-seg');
+const elValorSliderCronometro = document.getElementById('valor-slider-cronometro');
+const elStatusConfig = document.getElementById('status-config');
+const elBtnRestaurarPadrao = document.getElementById('btn-restaurar-padrao');
+const elBtnSalvarConfig = document.getElementById('btn-salvar-config');
 
 // ============================================================================
 // 3. ESTADO GLOBAL DA APLICAÇÃO
@@ -121,12 +145,18 @@ const estado = {
 // 4. NAVEGAÇÃO ENTRE TELAS E MENU LATERAL ESQUERDO
 // ============================================================================
 function mostrarTela(nomeTela) {
-  if (estado.telaAtual !== 'inscritos') {
+  if (estado.telaAtual !== 'inscritos' && estado.telaAtual !== 'configuracoes') {
     estado.telaAnterior = estado.telaAtual;
   }
   estado.telaAtual = nomeTela;
 
-  [elTelaEntrada, elTelaOrganizacao, elTelaSorteio, elTelaInscritos].forEach((sec) => {
+  [
+    elTelaEntrada,
+    elTelaOrganizacao,
+    elTelaSorteio,
+    elTelaInscritos,
+    elTelaConfiguracoes,
+  ].forEach((sec) => {
     sec.classList.remove('ativa');
   });
 
@@ -134,6 +164,7 @@ function mostrarTela(nomeTela) {
   if (nomeTela === 'organizacao') elTelaOrganizacao.classList.add('ativa');
   if (nomeTela === 'sorteio') elTelaSorteio.classList.add('ativa');
   if (nomeTela === 'inscritos') elTelaInscritos.classList.add('ativa');
+  if (nomeTela === 'configuracoes') elTelaConfiguracoes.classList.add('ativa');
 
   fecharMenuLateral();
 }
@@ -216,7 +247,13 @@ function sairEZerarTudo() {
 
 elMenuSairZerar.addEventListener('click', sairEZerarTudo);
 
-// Nota: #menu-trocar-tema e #menu-configuracoes intencionalmente sem reação ainda.
+elMenuConfiguracoes.addEventListener('click', () => {
+  cancelarRelogioSeAtivo();
+  carregarSlidersDeConfiguracoes();
+  mostrarTela('configuracoes');
+});
+
+// Nota: #menu-trocar-tema intencionalmente sem reação ainda.
 
 // ============================================================================
 // 5. TELA 1 — TOPO DO GLOBO DE HASTES GIRANDO NA ENTRADA
@@ -371,8 +408,8 @@ function atualizarQRCode() {
   if (typeof window.QRCode === 'function') {
     new window.QRCode(elQrcodeAlvo, {
       text: urlFinal,
-      width: 160,
-      height: 160,
+      width: 230,
+      height: 230,
       colorDark: '#0d121a',
       colorLight: '#ffffff',
       correctLevel: window.QRCode.CorrectLevel.L,
@@ -570,10 +607,10 @@ function embaralharFisherYates(lista) {
 
 // --- Física e desenho do Globo da Tela 3 (ampliado e centralizado sem a manivela) ---
 const globoSorteio = {
-  cx: 360,         // Exatamente a metade de 720px: centraliza o globo com a barra e o botão SORTEAR
-  cy: 258,         // Centro Y
-  raio: 222,       // Raio grande para ótima visibilidade em projeção
-  angulo: 0,       // Ângulo atual de rotação (globo + manivela)
+  cx: 348,         // Centralizado visualmente no canvas 720px deixando folga limpa à direita para a manivela
+  cy: 256,         // Centro Y
+  raio: 212,       // Raio grande para projeção com folga harmônica para eixos e manivela
+  angulo: 0,       // Ângulo atual de rotação (em repouso a manivela aponta para cima e para a direita)
   velocidade: 0,   // Velocidade angular atual
   bolinhas: [],    // Quantidade 100% FIDEDIGNA ao número de sorteáveis restantes!
 };
@@ -620,6 +657,37 @@ function criarBolinhasFidedignas(itens) {
   globoSorteio.velocidade = velAnterior;
 }
 
+/**
+ * Projeta um ponto 3D ESTÁTICO (suportes, base, eixos) usando uma perspectiva
+ * harmônica e consistente:
+ * - tiltY = -0.14: gira levemente o lado DIREITO (da manivela) para frente,
+ *   deixando a manivela e os dois rolamentos 100% visíveis e alinhados.
+ * - tiltX =  0.08: leve visão de cima para mostrar o topo da base 3D.
+ */
+const CAM_3D = 820;
+
+function projetarPonto3DEstrutura(x, y, z) {
+  const tiltY = -0.14;
+  const cosY = Math.cos(tiltY);
+  const sinY = Math.sin(tiltY);
+  const x1 = x * cosY + z * sinY;
+  const z1 = -x * sinY + z * cosY;
+
+  const tiltX = 0.08;
+  const cosX = Math.cos(tiltX);
+  const sinX = Math.sin(tiltX);
+  const y2 = y * cosX - z1 * sinX;
+  const z2 = y * sinX + z1 * cosX;
+
+  const esc = CAM_3D / (CAM_3D - z2);
+  return {
+    x: globoSorteio.cx + x1 * esc,
+    y: globoSorteio.cy + y2 * esc,
+    z: z2,
+    escala: esc,
+  };
+}
+
 function projetarPontoGloboSorteio(x, y, z, angulo) {
   // Rotação ao redor do eixo horizontal X (giro real do globo com a manivela)
   const cosX = Math.cos(angulo);
@@ -627,48 +695,492 @@ function projetarPontoGloboSorteio(x, y, z, angulo) {
   const y1 = y * cosX - z * sinX;
   const z1 = y * sinX + z * cosX;
 
-  // Leve perspectiva no eixo Y para dar profundidade às hastes
-  const tiltY = 0.24;
-  const cosY = Math.cos(tiltY);
-  const sinY = Math.sin(tiltY);
-  const x2 = x * cosY + z1 * sinY;
-  const z2 = -x * sinY + z1 * cosY;
-
-  const cam = 760;
-  const esc = cam / (cam - z2);
-  return {
-    x: globoSorteio.cx + x2 * esc,
-    y: globoSorteio.cy + y1 * esc,
-    z: z2,
-  };
+  return projetarPonto3DEstrutura(x, y1, z1);
 }
 
-/** Desenha o suporte curvo bronze e a base retangular âmbar (ampliado para projeção) */
-function desenharSuporteGloboSorteio() {
-  const { cx, cy, raio } = globoSorteio;
-  const baseY = cy + raio + 54;
+/** Desenha um polígono 2D a partir de pontos já projetados */
+function desenharFace3D(pontos, fillStyle, strokeStyle = null, lineWidth = 1) {
+  ctxSorteio.beginPath();
+  ctxSorteio.moveTo(pontos[0].x, pontos[0].y);
+  for (let i = 1; i < pontos.length; i++) {
+    ctxSorteio.lineTo(pontos[i].x, pontos[i].y);
+  }
+  ctxSorteio.closePath();
+  ctxSorteio.fillStyle = fillStyle;
+  ctxSorteio.fill();
+  if (strokeStyle) {
+    ctxSorteio.strokeStyle = strokeStyle;
+    ctxSorteio.lineWidth = lineWidth;
+    ctxSorteio.stroke();
+  }
+}
+
+/**
+ * Desenha um tubo metálico 3D curvo (suportes laterais) com contorno bronze
+ * escuro, corpo metálico dourado e brilho especular contínuo.
+ */
+function desenharTuboCurvo3D(pontos3D, larguraBase) {
+  const proj = pontos3D.map((p) => projetarPonto3DEstrutura(p.x, p.y, p.z));
+  const escalaMedia = (proj[0].escala + proj[proj.length - 1].escala) / 2;
+  const espessura = larguraBase * escalaMedia;
+
+  function tracoCurva(offsetX = 0, offsetY = 0) {
+    ctxSorteio.beginPath();
+    ctxSorteio.moveTo(proj[0].x + offsetX, proj[0].y + offsetY);
+    for (let i = 1; i < proj.length; i++) {
+      ctxSorteio.lineTo(proj[i].x + offsetX, proj[i].y + offsetY);
+    }
+    ctxSorteio.stroke();
+  }
+
+  ctxSorteio.save();
+  ctxSorteio.lineCap = 'round';
+  ctxSorteio.lineJoin = 'round';
+
+  // 1. Contorno metálico escuro
+  ctxSorteio.strokeStyle = '#5a2b03';
+  ctxSorteio.lineWidth = espessura + 3.4;
+  tracoCurva(0, 0);
+
+  // 2. Corpo principal em bronze/âmbar com gradiente
+  const gradCorpo = ctxSorteio.createLinearGradient(
+    proj[0].x,
+    proj[0].y,
+    proj[proj.length - 1].x,
+    proj[proj.length - 1].y
+  );
+  gradCorpo.addColorStop(0, '#e59d1e');
+  gradCorpo.addColorStop(0.5, '#b86506');
+  gradCorpo.addColorStop(1, '#8c4704');
+  ctxSorteio.strokeStyle = gradCorpo;
+  ctxSorteio.lineWidth = espessura;
+  tracoCurva(0, 0);
+
+  // 3. Reflexo especular fino no lado iluminado
+  ctxSorteio.strokeStyle = 'rgba(255, 244, 200, 0.56)';
+  ctxSorteio.lineWidth = Math.max(2, espessura * 0.24);
+  tracoCurva(-espessura * 0.18, -espessura * 0.14);
+
+  ctxSorteio.restore();
+}
+
+/** Gera pontos 3D de uma curva Bézier simétrica ligando cada rolamento à base */
+function amostrarCurvaSuporte3D(lado) {
+  const R = globoSorteio.raio;
+  const xTopo = lado * (R + 28);
+  const yTopo = 0;
+  const xCtrl = lado * (R + 18);
+  const yCtrl = R + 54;
+  const xBase = lado * 86;
+  const yBase = R + 46;
+
+  const pontos = [];
+  const passos = 24;
+  for (let i = 0; i <= passos; i++) {
+    const t = i / passos;
+    const inv = 1 - t;
+    const x = inv * inv * xTopo + 2 * inv * t * xCtrl + t * t * xBase;
+    const y = inv * inv * yTopo + 2 * inv * t * yCtrl + t * t * yBase;
+    pontos.push({ x, y, z: 0 });
+  }
+  return pontos;
+}
+
+/** Desenha a base em 3D (bloco chanfrado metálico-bronze alinhado ao tiltY = -0.14) */
+function desenharBase3D() {
+  const R = globoSorteio.raio;
+  const yTopo = R + 44;
+  const yFundo = R + 78;
+  const meiaLarg = 136;
+  const meiaProf = 52;
+
+  const centroChao = projetarPonto3DEstrutura(0, yFundo + 8, 0);
+  ctxSorteio.save();
+  ctxSorteio.beginPath();
+  ctxSorteio.ellipse(centroChao.x, centroChao.y, 174, 21, 0, 0, Math.PI * 2);
+  ctxSorteio.fillStyle = 'rgba(0, 0, 0, 0.42)';
+  ctxSorteio.fill();
+
+  const chanfro = 9;
+  const tFL = projetarPonto3DEstrutura(-meiaLarg + chanfro, yTopo, meiaProf - chanfro);
+  const tFR = projetarPonto3DEstrutura(meiaLarg - chanfro, yTopo, meiaProf - chanfro);
+  const tBR = projetarPonto3DEstrutura(meiaLarg - chanfro, yTopo, -meiaProf + chanfro);
+  const tBL = projetarPonto3DEstrutura(-meiaLarg + chanfro, yTopo, -meiaProf + chanfro);
+
+  const bFL = projetarPonto3DEstrutura(-meiaLarg, yFundo, meiaProf);
+  const bFR = projetarPonto3DEstrutura(meiaLarg, yFundo, meiaProf);
+  const bBR = projetarPonto3DEstrutura(meiaLarg, yFundo, -meiaProf);
+  const bBL = projetarPonto3DEstrutura(-meiaLarg, yFundo, -meiaProf);
+
+  // Face lateral esquerda (visível naturalmente com tiltY = -0.14)
+  if (bBL.x < bFL.x || tBL.x < tFL.x) {
+    const gradEsq = ctxSorteio.createLinearGradient(tBL.x, tBL.y, bFL.x, bFL.y);
+    gradEsq.addColorStop(0, '#8f4905');
+    gradEsq.addColorStop(1, '#522602');
+    desenharFace3D([tBL, tFL, bFL, bBL], gradEsq, 'rgba(255, 224, 150, 0.16)', 1);
+  }
+
+  // Face lateral direita (caso fique visível)
+  if (bBR.x > bFR.x || tBR.x > tFR.x) {
+    const gradDir = ctxSorteio.createLinearGradient(tFR.x, tFR.y, bBR.x, bBR.y);
+    gradDir.addColorStop(0, '#854304');
+    gradDir.addColorStop(1, '#4d2402');
+    desenharFace3D([tFR, tBR, bBR, bFR], gradDir, 'rgba(255, 224, 150, 0.16)', 1);
+  }
+
+  // Face frontal principal da base
+  const gradFrente = ctxSorteio.createLinearGradient(tFL.x, tFL.y, bFR.x, bFR.y);
+  gradFrente.addColorStop(0, '#cc7e0c');
+  gradFrente.addColorStop(0.55, '#a15805');
+  gradFrente.addColorStop(1, '#6d3703');
+  desenharFace3D([tFL, tFR, bFR, bFL], gradFrente, 'rgba(255, 236, 179, 0.25)', 1.2);
+
+  // Face superior iluminada
+  const gradTopo = ctxSorteio.createLinearGradient(tBL.x, tBL.y, tFR.x, tFR.y);
+  gradTopo.addColorStop(0, '#f2b536');
+  gradTopo.addColorStop(0.5, '#d68812');
+  gradTopo.addColorStop(1, '#ad6007');
+  desenharFace3D([tBL, tBR, tFR, tFL], gradTopo, 'rgba(255, 248, 220, 0.45)', 1.3);
+
+  // Buchas metálicas onde os 2 suportes se fixam na base
+  [-86, 86].forEach((xEncaixe) => {
+    const p = projetarPonto3DEstrutura(xEncaixe, yTopo + 2, 0);
+    ctxSorteio.beginPath();
+    ctxSorteio.ellipse(p.x, p.y, 15 * p.escala, 6 * p.escala, 0, 0, Math.PI * 2);
+    ctxSorteio.fillStyle = '#5c2d02';
+    ctxSorteio.fill();
+    ctxSorteio.strokeStyle = 'rgba(255, 232, 163, 0.55)';
+    ctxSorteio.lineWidth = 1.5;
+    ctxSorteio.stroke();
+  });
+
+  ctxSorteio.restore();
+}
+
+/**
+ * Desenha um cilindro 3D verdadeiro alinhado ao eixo horizontal X (de xInicio a xFim).
+ * Projeta os anéis circulares reais em 3D com projetarPonto3DEstrutura, garantindo
+ * que os rolamentos fiquem DE LADO (como elipses verticais em perspectiva) e nunca
+ * "chapados de frente".
+ */
+function desenharCilindroEixoX3D(xInicio, xFim, raio, opcoes = {}) {
+  const {
+    mostrarTampaEsq = false,
+    mostrarTampaDir = false,
+    comFuroEixo = false,
+  } = opcoes;
+
+  const passos = 28;
+  const anelEsq = [];
+  const anelDir = [];
+
+  for (let i = 0; i < passos; i++) {
+    const a = (i / passos) * Math.PI * 2;
+    const y = Math.cos(a) * raio;
+    const z = Math.sin(a) * raio;
+    anelEsq.push(projetarPonto3DEstrutura(xInicio, y, z));
+    anelDir.push(projetarPonto3DEstrutura(xFim, y, z));
+  }
+
+  // Encontra o topo (menor Y) e o fundo (maior Y) de cada anel para fechar a silhueta do cilindro
+  let topoEsq = anelEsq[0];
+  let fundoEsq = anelEsq[0];
+  let topoDir = anelDir[0];
+  let fundoDir = anelDir[0];
+
+  for (let i = 1; i < passos; i++) {
+    if (anelEsq[i].y < topoEsq.y) topoEsq = anelEsq[i];
+    if (anelEsq[i].y > fundoEsq.y) fundoEsq = anelEsq[i];
+    if (anelDir[i].y < topoDir.y) topoDir = anelDir[i];
+    if (anelDir[i].y > fundoDir.y) fundoDir = anelDir[i];
+  }
 
   ctxSorteio.save();
 
-  // Arco curvo bronze conectando os dois eixos laterais à base
+  const desenharTampa = (anel, xCentro, escura) => {
+    ctxSorteio.beginPath();
+    ctxSorteio.moveTo(anel[0].x, anel[0].y);
+    for (let i = 1; i < anel.length; i++) {
+      ctxSorteio.lineTo(anel[i].x, anel[i].y);
+    }
+    ctxSorteio.closePath();
+
+    const c = projetarPonto3DEstrutura(xCentro, 0, 0);
+    const gradTampa = ctxSorteio.createLinearGradient(c.x, c.y - raio, c.x, c.y + raio);
+    if (escura) {
+      gradTampa.addColorStop(0, '#a65c06');
+      gradTampa.addColorStop(1, '#522602');
+    } else {
+      gradTampa.addColorStop(0, '#ffe699');
+      gradTampa.addColorStop(0.5, '#d98f16');
+      gradTampa.addColorStop(1, '#7c3f04');
+    }
+    ctxSorteio.fillStyle = gradTampa;
+    ctxSorteio.fill();
+    ctxSorteio.strokeStyle = '#5a2b03';
+    ctxSorteio.lineWidth = 1.4;
+    ctxSorteio.stroke();
+
+    // Furo/bucha interna do eixo vista em elipse lateral real
+    if (comFuroEixo) {
+      const rFuro = raio * 0.42;
+      ctxSorteio.beginPath();
+      for (let i = 0; i <= passos; i++) {
+        const a = (i / passos) * Math.PI * 2;
+        const pf = projetarPonto3DEstrutura(xCentro, Math.cos(a) * rFuro, Math.sin(a) * rFuro);
+        if (i === 0) ctxSorteio.moveTo(pf.x, pf.y);
+        else ctxSorteio.lineTo(pf.x, pf.y);
+      }
+      ctxSorteio.closePath();
+      ctxSorteio.fillStyle = '#4a2102';
+      ctxSorteio.fill();
+      ctxSorteio.strokeStyle = 'rgba(255, 240, 190, 0.45)';
+      ctxSorteio.lineWidth = 1;
+      ctxSorteio.stroke();
+    }
+  };
+
+  // 1. Tampa esquerda (traseira/arredondamento externo do lado -X)
+  if (mostrarTampaEsq) {
+    desenharTampa(anelEsq, xInicio, true);
+  }
+
+  // 2. Corpo lateral cilíndrico (gradiente vertical simulando cilindro metálico deitado no eixo X)
+  const yMin = Math.min(topoEsq.y, topoDir.y);
+  const yMax = Math.max(fundoEsq.y, fundoDir.y);
+  const gradCorpo = ctxSorteio.createLinearGradient(0, yMin, 0, yMax);
+  gradCorpo.addColorStop(0, '#783c04');
+  gradCorpo.addColorStop(0.24, '#fff2bd');
+  gradCorpo.addColorStop(0.52, '#e09618');
+  gradCorpo.addColorStop(0.84, '#8c4704');
+  gradCorpo.addColorStop(1, '#4a2102');
+
   ctxSorteio.beginPath();
-  ctxSorteio.moveTo(cx - raio - 22, cy);
-  ctxSorteio.quadraticCurveTo(cx - raio + 14, baseY + 12, cx - 76, baseY);
-  ctxSorteio.moveTo(cx + raio + 22, cy);
-  ctxSorteio.quadraticCurveTo(cx + raio - 14, baseY + 12, cx + 76, baseY);
-  ctxSorteio.strokeStyle = '#b46506';
-  ctxSorteio.lineWidth = 9.5;
-  ctxSorteio.lineCap = 'round';
+  ctxSorteio.moveTo(topoEsq.x, topoEsq.y);
+  ctxSorteio.lineTo(topoDir.x, topoDir.y);
+  ctxSorteio.lineTo(fundoDir.x, fundoDir.y);
+  ctxSorteio.lineTo(fundoEsq.x, fundoEsq.y);
+  ctxSorteio.closePath();
+  ctxSorteio.fillStyle = gradCorpo;
+  ctxSorteio.fill();
+
+  // Contornos superior e inferior do cilindro
+  ctxSorteio.strokeStyle = '#5a2b03';
+  ctxSorteio.lineWidth = 1.5;
+  ctxSorteio.beginPath();
+  ctxSorteio.moveTo(topoEsq.x, topoEsq.y);
+  ctxSorteio.lineTo(topoDir.x, topoDir.y);
+  ctxSorteio.moveTo(fundoEsq.x, fundoEsq.y);
+  ctxSorteio.lineTo(fundoDir.x, fundoDir.y);
   ctxSorteio.stroke();
 
-  // Base retangular arredondada âmbar (centralizada em cx = 360)
+  // 3. Tampa visível (+X fica voltada para a câmera com tiltY = -0.14)
+  if (mostrarTampaDir) {
+    desenharTampa(anelDir, xFim, false);
+  }
+
+  ctxSorteio.restore();
+}
+
+/**
+ * Desenha o rolamento/mancal 3D DE LADO (cilindro coaxial ao eixo X):
+ * - Pino metálico reto ligando o polo da gaiola (±R) até o mancal
+ * - Mancal cilíndrico metálico visto em perspectiva lateral real (elipse vertical),
+ *   totalmente congruente com o ângulo tiltY = -0.14 do globo e da base.
+ */
+function desenharCuboEixo3D(lado) {
+  const R = globoSorteio.raio;
+  const xCentroMancal = lado * (R + 28);
+  const meiaLargMancal = 7.5;
+
+  // 1. Eixo metálico ligando o polo da gaiola ao interior do mancal
+  const pPolo = projetarPonto3DEstrutura(lado * R, 0, 0);
+  const pEntradaMancal = projetarPonto3DEstrutura(
+    xCentroMancal - lado * (meiaLargMancal - 2),
+    0,
+    0
+  );
+  desenharSegmentoMetal3D(pPolo, pEntradaMancal, 6.2 * pEntradaMancal.escala);
+
+  // 2. Cilindro compacto do rolamento no eixo X
+  desenharCilindroEixoX3D(
+    xCentroMancal - meiaLargMancal,
+    xCentroMancal + meiaLargMancal,
+    13,
+    {
+      mostrarTampaEsq: true,
+      mostrarTampaDir: true,
+      comFuroEixo: lado === 1,
+    }
+  );
+}
+
+/** Desenha um segmento metálico 3D cilíndrico entre dois pontos já projetados */
+function desenharSegmentoMetal3D(a, b, espessura) {
+  ctxSorteio.save();
+  ctxSorteio.lineCap = 'round';
+
   ctxSorteio.beginPath();
-  ctxSorteio.roundRect(cx - 132, baseY - 13, 264, 34, 10);
-  ctxSorteio.fillStyle = '#c4770a';
-  ctxSorteio.fill();
-  ctxSorteio.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-  ctxSorteio.lineWidth = 1.6;
+  ctxSorteio.moveTo(a.x, a.y);
+  ctxSorteio.lineTo(b.x, b.y);
+  ctxSorteio.strokeStyle = '#5a2b03';
+  ctxSorteio.lineWidth = espessura + 3;
   ctxSorteio.stroke();
+
+  const grad = ctxSorteio.createLinearGradient(a.x, a.y, b.x, b.y);
+  grad.addColorStop(0, '#f4bc38');
+  grad.addColorStop(1, '#c2740a');
+  ctxSorteio.strokeStyle = grad;
+  ctxSorteio.lineWidth = espessura;
+  ctxSorteio.stroke();
+
+  ctxSorteio.beginPath();
+  ctxSorteio.moveTo(a.x - 1, a.y - 1.4);
+  ctxSorteio.lineTo(b.x - 1, b.y - 1.4);
+  ctxSorteio.strokeStyle = 'rgba(255, 248, 215, 0.65)';
+  ctxSorteio.lineWidth = Math.max(1.6, espessura * 0.25);
+  ctxSorteio.stroke();
+
+  ctxSorteio.restore();
+}
+
+/**
+ * Desenha a manivela inteira em 3D saindo exatamente do CENTRO da bucha na face
+ * externa (+X) do mancal direito, com proporção compacta e pegador cilíndrico
+ * vermelho projetado com anéis 3D reais (mesma perspectiva lateralizada da estrutura).
+ */
+function desenharManivela3D() {
+  const R = globoSorteio.raio;
+  const xCentroBucha = R + 34.5; // Encaixe exato no centro da bucha da face externa (R + 28 + 7.5)
+  const ang = globoSorteio.angulo;
+
+  // Proporções compactas e harmônicas (evita manivela excessivamente lateralizada)
+  const xBraco = xCentroBucha + 13;
+  const xInicioPegador = xBraco + 5;
+  const xFimPegador = xInicioPegador + 44;
+  const raioBraco = -52;
+
+  const p0 = projetarPontoGloboSorteio(xCentroBucha, 0, 0, ang);
+  const p1 = projetarPontoGloboSorteio(xBraco, 0, 0, ang);
+  const p2 = projetarPontoGloboSorteio(xBraco, raioBraco, 0, ang);
+  const p3 = projetarPontoGloboSorteio(xInicioPegador, raioBraco, 0, ang);
+
+  const espMetal = 6.5 * p1.escala;
+
+  // Ordem de profundidade real entre o eixo (p0->p1) e o braço radial (p1->p2)
+  const bracoNaFrente = p2.z >= p1.z;
+
+  if (!bracoNaFrente) {
+    desenharSegmentoMetal3D(p1, p2, espMetal);
+    desenharSegmentoMetal3D(p2, p3, espMetal * 0.9);
+    desenharSegmentoMetal3D(p0, p1, espMetal);
+  } else {
+    desenharSegmentoMetal3D(p0, p1, espMetal);
+    desenharSegmentoMetal3D(p1, p2, espMetal);
+    desenharSegmentoMetal3D(p2, p3, espMetal * 0.9);
+  }
+
+  // Pegador cilíndrico vermelho projetado em 3D real (mesma técnica dos rolamentos!)
+  const rPegador = 10.5;
+  const passos = 28;
+  const anelEsq = [];
+  const anelDir = [];
+
+  for (let i = 0; i < passos; i++) {
+    const a = (i / passos) * Math.PI * 2;
+    const dy = Math.cos(a) * rPegador;
+    const dz = Math.sin(a) * rPegador;
+    anelEsq.push(projetarPontoGloboSorteio(xInicioPegador, raioBraco + dy, dz, ang));
+    anelDir.push(projetarPontoGloboSorteio(xFimPegador, raioBraco + dy, dz, ang));
+  }
+
+  let topoEsq = anelEsq[0];
+  let fundoEsq = anelEsq[0];
+  let topoDir = anelDir[0];
+  let fundoDir = anelDir[0];
+
+  for (let i = 1; i < passos; i++) {
+    if (anelEsq[i].y < topoEsq.y) topoEsq = anelEsq[i];
+    if (anelEsq[i].y > fundoEsq.y) fundoEsq = anelEsq[i];
+    if (anelDir[i].y < topoDir.y) topoDir = anelDir[i];
+    if (anelDir[i].y > fundoDir.y) fundoDir = anelDir[i];
+  }
+
+  const maisPerto = p2.z >= p0.z;
+  ctxSorteio.save();
+
+  // 1. Tampa interna traseira (-X) para arredondar o início do pegador
+  ctxSorteio.beginPath();
+  ctxSorteio.moveTo(anelEsq[0].x, anelEsq[0].y);
+  for (let i = 1; i < passos; i++) ctxSorteio.lineTo(anelEsq[i].x, anelEsq[i].y);
+  ctxSorteio.closePath();
+  ctxSorteio.fillStyle = '#6e0808';
+  ctxSorteio.fill();
+  ctxSorteio.strokeStyle = '#4a0606';
+  ctxSorteio.lineWidth = 1.4;
+  ctxSorteio.stroke();
+
+  // 2. Corpo cilíndrico vermelho com gradiente vertical de volume
+  const yMin = Math.min(topoEsq.y, topoDir.y);
+  const yMax = Math.max(fundoEsq.y, fundoDir.y);
+  const gradVerm = ctxSorteio.createLinearGradient(0, yMin, 0, yMax);
+  gradVerm.addColorStop(0, '#6e0808');
+  gradVerm.addColorStop(0.22, maisPerto ? '#ff7070' : '#e05050');
+  gradVerm.addColorStop(0.48, maisPerto ? '#d91616' : '#b51212');
+  gradVerm.addColorStop(0.82, '#7d0a0a');
+  gradVerm.addColorStop(1, '#470505');
+
+  ctxSorteio.beginPath();
+  ctxSorteio.moveTo(topoEsq.x, topoEsq.y);
+  ctxSorteio.lineTo(topoDir.x, topoDir.y);
+  ctxSorteio.lineTo(fundoDir.x, fundoDir.y);
+  ctxSorteio.lineTo(fundoEsq.x, fundoEsq.y);
+  ctxSorteio.closePath();
+  ctxSorteio.fillStyle = gradVerm;
+  ctxSorteio.fill();
+
+  ctxSorteio.strokeStyle = '#4a0606';
+  ctxSorteio.lineWidth = 1.4;
+  ctxSorteio.beginPath();
+  ctxSorteio.moveTo(topoEsq.x, topoEsq.y);
+  ctxSorteio.lineTo(topoDir.x, topoDir.y);
+  ctxSorteio.moveTo(fundoEsq.x, fundoEsq.y);
+  ctxSorteio.lineTo(fundoDir.x, fundoDir.y);
+  ctxSorteio.stroke();
+
+  // 3. Tampa externa (+X) em elipse vertical coerente com a perspectiva da máquina
+  ctxSorteio.beginPath();
+  ctxSorteio.moveTo(anelDir[0].x, anelDir[0].y);
+  for (let i = 1; i < passos; i++) ctxSorteio.lineTo(anelDir[i].x, anelDir[i].y);
+  ctxSorteio.closePath();
+
+  const gradTampa = ctxSorteio.createLinearGradient(0, topoDir.y, 0, fundoDir.y);
+  gradTampa.addColorStop(0, '#ff6b6b');
+  gradTampa.addColorStop(0.5, '#b81111');
+  gradTampa.addColorStop(1, '#520606');
+  ctxSorteio.fillStyle = gradTampa;
+  ctxSorteio.fill();
+  ctxSorteio.strokeStyle = '#4a0606';
+  ctxSorteio.lineWidth = 1.4;
+  ctxSorteio.stroke();
+
+  // Porca dourada central também projetada em elipse lateral 3D
+  const rPorca = rPegador * 0.34;
+  ctxSorteio.beginPath();
+  for (let i = 0; i <= passos; i++) {
+    const a = (i / passos) * Math.PI * 2;
+    const pp = projetarPontoGloboSorteio(
+      xFimPegador,
+      raioBraco + Math.cos(a) * rPorca,
+      Math.sin(a) * rPorca,
+      ang
+    );
+    if (i === 0) ctxSorteio.moveTo(pp.x, pp.y);
+    else ctxSorteio.lineTo(pp.x, pp.y);
+  }
+  ctxSorteio.closePath();
+  ctxSorteio.fillStyle = '#f5c538';
+  ctxSorteio.fill();
 
   ctxSorteio.restore();
 }
@@ -740,72 +1252,15 @@ function desenharHastesGloboSorteio(somenteFrente) {
     }
   });
 
-  // Aro externo da gaiola na camada frontal
+  // Aro externo da gaiola na camada frontal (no raio exato da silhueta em perspectiva)
   if (somenteFrente) {
+    const raioSilhueta = (R * CAM_3D) / Math.sqrt(CAM_3D * CAM_3D - R * R);
     ctxSorteio.beginPath();
-    ctxSorteio.arc(globoSorteio.cx, globoSorteio.cy, R, 0, Math.PI * 2);
+    ctxSorteio.arc(globoSorteio.cx, globoSorteio.cy, raioSilhueta, 0, Math.PI * 2);
     ctxSorteio.strokeStyle = '#fde068';
     ctxSorteio.lineWidth = 3.8;
     ctxSorteio.stroke();
   }
-}
-
-/** Desenha os pinos laterais e a manivela com pegador vermelho girando em 3D */
-function desenharEixosEManivela() {
-  const { cx, cy, raio, angulo } = globoSorteio;
-  const eixoEsqX = cx - raio - 22;
-  const eixoDirX = cx + raio + 22;
-
-  ctxSorteio.save();
-
-  // Eixo esquerdo (pino dourado)
-  ctxSorteio.beginPath();
-  ctxSorteio.arc(eixoEsqX, cy, 13, 0, Math.PI * 2);
-  ctxSorteio.fillStyle = '#f5c842';
-  ctxSorteio.fill();
-  ctxSorteio.strokeStyle = '#b46506';
-  ctxSorteio.lineWidth = 2.4;
-  ctxSorteio.stroke();
-
-  // Manivela direita articulada com a rotação do globo
-  const bracoAltura = 64;
-  const deslocY = -Math.cos(angulo) * bracoAltura;
-  const profundidade = Math.sin(angulo);
-  const cotoveloX = eixoDirX + 24;
-  const pontaY = cy + deslocY;
-
-  // Haste metálica em "L" da manivela
-  ctxSorteio.beginPath();
-  ctxSorteio.moveTo(eixoDirX, cy);
-  ctxSorteio.lineTo(cotoveloX, cy);
-  ctxSorteio.lineTo(cotoveloX, pontaY);
-  ctxSorteio.lineTo(cotoveloX + 14, pontaY);
-  ctxSorteio.strokeStyle = '#d98a12';
-  ctxSorteio.lineWidth = 8;
-  ctxSorteio.lineJoin = 'round';
-  ctxSorteio.lineCap = 'round';
-  ctxSorteio.stroke();
-
-  // Pegador vermelho da manivela
-  const alturaPegador = 22 + profundidade * 2.5;
-  ctxSorteio.beginPath();
-  ctxSorteio.roundRect(cotoveloX + 10, pontaY - alturaPegador / 2, 56, alturaPegador, 7);
-  ctxSorteio.fillStyle = profundidade >= 0 ? '#cc0f0f' : '#991111';
-  ctxSorteio.fill();
-  ctxSorteio.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-  ctxSorteio.lineWidth = 1;
-  ctxSorteio.stroke();
-
-  // Pino direito (sobre o início da manivela)
-  ctxSorteio.beginPath();
-  ctxSorteio.arc(eixoDirX, cy, 13, 0, Math.PI * 2);
-  ctxSorteio.fillStyle = '#f5c842';
-  ctxSorteio.fill();
-  ctxSorteio.strokeStyle = '#b46506';
-  ctxSorteio.lineWidth = 2.4;
-  ctxSorteio.stroke();
-
-  ctxSorteio.restore();
 }
 
 /**
@@ -998,16 +1453,32 @@ function desenharGloboSorteio(agora) {
   globoSorteio.angulo += globoSorteio.velocidade;
   atualizarFisicaBolinhasSorteio();
 
-  // Camadas de trás para frente:
-  desenharSuporteGloboSorteio();
+  // Camadas em ordem real de profundidade 3D (com tiltY = -0.14, esquerda é mais distante e direita é mais próxima):
+  // 1. Base 3D chanfrada com sombra
+  desenharBase3D();
+
+  // 2. Braço esquerdo e mancal esquerdo (mais distantes em Z)
+  desenharTuboCurvo3D(amostrarCurvaSuporte3D(-1), 10);
+  desenharCuboEixo3D(-1);
+
+  // 3. Fundo sutil interno da esfera + hastes traseiras
+  const raioSilhueta = (globoSorteio.raio * CAM_3D) / Math.sqrt(CAM_3D * CAM_3D - globoSorteio.raio * globoSorteio.raio);
   ctxSorteio.beginPath();
-  ctxSorteio.arc(globoSorteio.cx, globoSorteio.cy, globoSorteio.raio - 2, 0, Math.PI * 2);
+  ctxSorteio.arc(globoSorteio.cx, globoSorteio.cy, raioSilhueta - 2, 0, Math.PI * 2);
   ctxSorteio.fillStyle = 'rgba(13, 18, 26, 0.45)';
   ctxSorteio.fill();
   desenharHastesGloboSorteio(false);
+
+  // 4. Bolinhas agitando dentro do globo
   desenharBolinhasSorteio();
+
+  // 5. Hastes frontais do globo (passam por cima das bolinhas)
   desenharHastesGloboSorteio(true);
-  desenharEixosEManivela();
+
+  // 6. Braço direito, mancal direito e manivela (sempre conectada à face externa do mancal!)
+  desenharTuboCurvo3D(amostrarCurvaSuporte3D(1), 10.5);
+  desenharCuboEixo3D(1);
+  desenharManivela3D();
 }
 
 // --- Controle da Tela 3 (Sorteado da Vez -> Sorteados) ---
@@ -1131,6 +1602,13 @@ function iniciarGiroSorteio() {
     return;
   }
 
+  // Caso o usuário tenha configurado 0 segundos, sorteia imediatamente sem girar
+  if (CONFIG.DURACAO_GIRO_MS <= 0) {
+    elBarraGiro.style.width = '100%';
+    finalizarGiroERevelar();
+    return;
+  }
+
   estado.girando = true;
   estado.inicioGiro = performance.now();
   elBarraGiro.style.width = '0%';
@@ -1226,6 +1704,20 @@ function alternarPausaCronometro() {
   atualizarVisualBotaoPausa();
 }
 
+function formatarTextoRelogio(segundosRestantes) {
+  const s = Math.max(0, segundosRestantes);
+  if (CONFIG.TEMPO_RELOGIO_SEG >= 60) {
+    const mins = Math.floor(s / 60);
+    const segs = s % 60;
+    elRelogioNumero.classList.add('formato-mmss');
+    elRelogioUnidade.textContent = 'MIN : SEG';
+    return `${String(mins).padStart(2, '0')}:${String(segs).padStart(2, '0')}`;
+  }
+  elRelogioNumero.classList.remove('formato-mmss');
+  elRelogioUnidade.textContent = s === 1 ? 'SEGUNDO' : 'SEGUNDOS';
+  return String(s);
+}
+
 function iniciarTemporizador18s() {
   if (estado.girando || estado.relogioAtivo) return;
 
@@ -1239,10 +1731,10 @@ function iniciarTemporizador18s() {
   elControlesCronometro.classList.add('visivel');
   elControlesCronometro.setAttribute('aria-hidden', 'false');
 
-  // Prepara o visual inicial do relógio em 18s
+  // Prepara o visual inicial do relógio com o tempo configurado
   elBtnCronometro.classList.add('ativo');
   elRelogioAnel.classList.remove('finalizado', 'pausado');
-  elRelogioNumero.textContent = String(CONFIG.TEMPO_RELOGIO_SEG);
+  elRelogioNumero.textContent = formatarTextoRelogio(restanteRelogio);
   elRelogioProgresso.style.transition = 'none';
   elRelogioProgresso.style.strokeDashoffset = '0';
 
@@ -1259,7 +1751,7 @@ function iniciarTemporizador18s() {
   }, 220);
   timersRelogio.push(tInicioPiscar);
 
-  // Etapa 2: Após as 3 piscadas (~1100ms), começa a contagem regressiva 18 -> 0
+  // Etapa 2: Após as 3 piscadas (~1100ms), começa a contagem regressiva até 0
   const tIniciarContagem = setTimeout(() => {
     elRelogioNumero.classList.remove('piscando');
     elRelogioProgresso.style.transition = 'stroke-dashoffset 0.95s linear, stroke 0.25s ease';
@@ -1269,7 +1761,7 @@ function iniciarTemporizador18s() {
       if (estado.relogioPausado) return;
 
       restanteRelogio -= 1;
-      elRelogioNumero.textContent = String(Math.max(0, restanteRelogio));
+      elRelogioNumero.textContent = formatarTextoRelogio(restanteRelogio);
 
       const fracaoPassada = (CONFIG.TEMPO_RELOGIO_SEG - Math.max(0, restanteRelogio)) / CONFIG.TEMPO_RELOGIO_SEG;
       elRelogioProgresso.style.strokeDashoffset = String(CIRCUNFERENCIA_RELOGIO * fracaoPassada);
@@ -1297,6 +1789,197 @@ elBtnPausarCronometro.addEventListener('click', alternarPausaCronometro);
 elBtnCancelarCronometro.addEventListener('click', cancelarRelogioSeAtivo);
 
 // ============================================================================
+// 8.5. PÁGINA DE CONFIGURAÇÕES (SLIDERS, SALVAR MUDANÇAS E RESTAURAR PADRÃO)
+// ----------------------------------------------------------------------------
+// As alterações nos sliders são apenas pré-visualizações; só passam a valer
+// no sorteio e no cronômetro quando o usuário clica em "Salvar mudanças".
+// ============================================================================
+
+function formatarResumoCronometro(min, seg) {
+  if (min === 0) return `${seg} ${seg === 1 ? 'segundo' : 'segundos'}`;
+  if (seg === 0) return `${min} ${min === 1 ? 'minuto' : 'minutos'}`;
+  return `${min} min ${String(seg).padStart(2, '0')} s`;
+}
+
+function atualizarTooltipCronometro() {
+  const mins = Math.floor(CONFIG.TEMPO_RELOGIO_SEG / 60);
+  const segs = CONFIG.TEMPO_RELOGIO_SEG % 60;
+  const resumo = formatarResumoCronometro(mins, segs);
+  elBtnCronometro.title = `Temporizador (${resumo})`;
+  elBtnCronometro.setAttribute('aria-label', `Ativar temporizador de ${resumo}`);
+}
+
+/** Atualiza os textos dos sliders de configuração respeitando 1s até 10m */
+function atualizarPreviaSlidersConfig(marcarPendente = true) {
+  const duracaoSeg = Number(elSliderDuracaoSorteio.value);
+  let min = Number(elSliderCronometroMin.value);
+  let seg = Number(elSliderCronometroSeg.value);
+
+  // Limite máximo exato: 10 minutos (10m 00s)
+  if (min >= 10) {
+    min = 10;
+    seg = 0;
+    elSliderCronometroSeg.value = '0';
+  }
+  // Limite mínimo exato: 1 segundo (0m 01s)
+  if (min === 0 && seg === 0) {
+    seg = 1;
+    elSliderCronometroSeg.value = '1';
+  }
+
+  elValorSliderSorteio.textContent =
+    duracaoSeg === 0
+      ? '0s (instantâneo)'
+      : `${duracaoSeg} ${duracaoSeg === 1 ? 'segundo' : 'segundos'}`;
+
+  elLabelCronometroMin.textContent = `${min} min`;
+  elLabelCronometroSeg.textContent = `${seg} s`;
+  elValorSliderCronometro.textContent = formatarResumoCronometro(min, seg);
+
+  if (marcarPendente) {
+    elStatusConfig.textContent = 'Alterações ainda não salvas. Clique em "Salvar mudanças" para aplicar.';
+    elStatusConfig.classList.remove('salvo');
+  }
+}
+
+/** Carrega os valores atualmente SALVOS em CONFIG para os sliders da tela */
+function carregarSlidersDeConfiguracoes() {
+  const duracaoSeg = Math.round(CONFIG.DURACAO_GIRO_MS / 1000);
+  const mins = Math.floor(CONFIG.TEMPO_RELOGIO_SEG / 60);
+  const segs = CONFIG.TEMPO_RELOGIO_SEG % 60;
+
+  elSliderDuracaoSorteio.value = String(duracaoSeg);
+  elSliderCronometroMin.value = String(mins);
+  elSliderCronometroSeg.value = String(segs);
+
+  atualizarPreviaSlidersConfig(false);
+  elStatusConfig.textContent = '';
+  elStatusConfig.classList.remove('salvo');
+}
+
+/** Aplica e persiste as configurações apenas quando o usuário clicar em Salvar */
+function salvarConfiguracoes() {
+  const duracaoSeg = Math.min(30, Math.max(0, Number(elSliderDuracaoSorteio.value)));
+  let min = Math.min(10, Math.max(0, Number(elSliderCronometroMin.value)));
+  let seg = Math.min(59, Math.max(0, Number(elSliderCronometroSeg.value)));
+
+  if (min === 10) seg = 0;
+  let totalSegCronometro = min * 60 + seg;
+  if (totalSegCronometro < 1) totalSegCronometro = 1;
+  if (totalSegCronometro > 600) totalSegCronometro = 600;
+
+  CONFIG.DURACAO_GIRO_MS = duracaoSeg * 1000;
+  CONFIG.TEMPO_RELOGIO_SEG = totalSegCronometro;
+
+  try {
+    localStorage.setItem(
+      CHAVE_STORAGE_CONFIG,
+      JSON.stringify({
+        duracaoGiroSeg: duracaoSeg,
+        tempoRelogioSeg: totalSegCronometro,
+      })
+    );
+  } catch {
+    // Ignora caso o navegador bloqueie localStorage em modo privado
+  }
+
+  atualizarTooltipCronometro();
+  elStatusConfig.textContent = 'Mudanças salvas e aplicadas com sucesso!';
+  elStatusConfig.classList.add('salvo');
+}
+
+/** Restaura os controles para os valores padrão (4s e 18s) aguardando salvar */
+function restaurarPadraoConfiguracoes() {
+  elSliderDuracaoSorteio.value = String(CONFIG_PADRAO.DURACAO_GIRO_SEG);
+  elSliderCronometroMin.value = String(Math.floor(CONFIG_PADRAO.TEMPO_RELOGIO_SEG / 60));
+  elSliderCronometroSeg.value = String(CONFIG_PADRAO.TEMPO_RELOGIO_SEG % 60);
+
+  atualizarPreviaSlidersConfig(false);
+  elStatusConfig.textContent =
+    'Padrão restaurado nos controles (4s e 18s). Clique em "Salvar mudanças" para confirmar.';
+  elStatusConfig.classList.remove('salvo');
+}
+
+/** Carrega configurações salvas anteriormente no localStorage ao iniciar o app */
+function carregarConfiguracoesSalvas() {
+  try {
+    const salvo = localStorage.getItem(CHAVE_STORAGE_CONFIG);
+    if (!salvo) return;
+    const dados = JSON.parse(salvo);
+    if (typeof dados.duracaoGiroSeg === 'number' && dados.duracaoGiroSeg >= 0 && dados.duracaoGiroSeg <= 30) {
+      CONFIG.DURACAO_GIRO_MS = Math.round(dados.duracaoGiroSeg) * 1000;
+    }
+    if (typeof dados.tempoRelogioSeg === 'number' && dados.tempoRelogioSeg >= 1 && dados.tempoRelogioSeg <= 600) {
+      CONFIG.TEMPO_RELOGIO_SEG = Math.round(dados.tempoRelogioSeg);
+    }
+  } catch {
+    // Mantém os padrões caso não haja dados válidos
+  }
+}
+
+elSliderDuracaoSorteio.addEventListener('input', () => atualizarPreviaSlidersConfig(true));
+elSliderCronometroMin.addEventListener('input', () => atualizarPreviaSlidersConfig(true));
+elSliderCronometroSeg.addEventListener('input', () => atualizarPreviaSlidersConfig(true));
+elBtnSalvarConfig.addEventListener('click', salvarConfiguracoes);
+elBtnRestaurarPadrao.addEventListener('click', restaurarPadraoConfiguracoes);
+elBtnVoltarConfig.addEventListener('click', () => mostrarTela(estado.telaAnterior || 'organizacao'));
+
+// ============================================================================
+// 8.6. BOTÃO DE TELA CHEIA (VERSÃO CELULAR / TABLET)
+// ----------------------------------------------------------------------------
+// Usa a Fullscreen API do navegador (Android Chrome / Desktop). Em dispositivos
+// iOS Safari que bloqueiam a API em páginas comuns, orienta o usuário a usar
+// "Compartilhar -> Adicionar à Tela de Início".
+// ============================================================================
+function atualizarVisualBotaoTelaCheia() {
+  const emTelaCheia = Boolean(
+    document.fullscreenElement || document.webkitFullscreenElement
+  );
+
+  elBotoesTelaCheia.forEach((btn) => {
+    btn.classList.toggle('em-tela-cheia', emTelaCheia);
+    const label = emTelaCheia ? 'Sair da tela cheia' : 'Tela cheia';
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+    const textoSpan = btn.querySelector('.btn-tela-cheia-texto');
+    if (textoSpan) textoSpan.textContent = label;
+  });
+}
+
+async function alternarTelaCheia() {
+  const docEl = document.documentElement;
+  const emTelaCheia = Boolean(
+    document.fullscreenElement || document.webkitFullscreenElement
+  );
+
+  try {
+    if (!emTelaCheia) {
+      if (docEl.requestFullscreen) {
+        await docEl.requestFullscreen();
+      } else if (docEl.webkitRequestFullscreen) {
+        docEl.webkitRequestFullscreen();
+      } else {
+        alert(
+          'No iPhone/iPad (Safari), toque em Compartilhar e depois em "Adicionar à Tela de Início" para abrir em tela cheia.'
+        );
+      }
+    } else if (document.exitFullscreen) {
+      await document.exitFullscreen();
+    } else if (document.webkitExitFullscreen) {
+      document.webkitExitFullscreen();
+    }
+  } catch {
+    alert(
+      'Não foi possível ativar tela cheia automaticamente neste navegador. Veja as instruções em Configurações.'
+    );
+  }
+}
+
+elBotoesTelaCheia.forEach((btn) => btn.addEventListener('click', alternarTelaCheia));
+document.addEventListener('fullscreenchange', atualizarVisualBotaoTelaCheia);
+document.addEventListener('webkitfullscreenchange', atualizarVisualBotaoTelaCheia);
+
+// ============================================================================
 // 9. LOOP PRINCIPAL DE ANIMAÇÃO (60FPS) E INICIALIZAÇÃO DO APP
 // ============================================================================
 function loopPrincipal(agora) {
@@ -1309,6 +1992,9 @@ function loopPrincipal(agora) {
 }
 
 function inicializarApp() {
+  carregarConfiguracoesSalvas();
+  atualizarTooltipCronometro();
+
   configurarCanvasHiDPI(canvasEntrada, ctxEntrada, 620, 290);
   configurarCanvasHiDPI(canvasSorteio, ctxSorteio, 720, 600);
 
