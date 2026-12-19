@@ -1867,6 +1867,42 @@ body {
 
   .topo-app {
     margin-bottom: 0.95rem;
+    gap: 0.5rem;
+  }
+
+  /* Na Tela de Sorteio no celular:
+     Linha 1 -> Menu + BINGO MAK + Cronômetro (esq) | Botão Tela Cheia (dir, sempre visível)
+     Linha 2 -> Contador "X bolinhas no globo" em uma única linha logo abaixo */
+  .tela-sorteio .topo-app {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    row-gap: 0.7rem;
+    column-gap: 0.5rem;
+  }
+
+  .tela-sorteio .topo-esquerda {
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .tela-sorteio .topo-direita {
+    display: contents;
+  }
+
+  .tela-sorteio .btn-tela-cheia {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .tela-sorteio .indicador-restantes {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+    white-space: nowrap;
+    font-size: 0.8rem;
+    padding: 0.32rem 0.9rem;
   }
 
   .btn-tela-cheia-texto {
@@ -1877,11 +1913,13 @@ body {
     width: 38px;
     padding: 0;
     justify-content: center;
+    flex-shrink: 0;
   }
 
   .indicador-restantes {
-    font-size: 0.74rem;
-    padding: 0.32rem 0.65rem;
+    font-size: 0.78rem;
+    padding: 0.32rem 0.75rem;
+    white-space: nowrap;
   }
 
   .card-organizar,
