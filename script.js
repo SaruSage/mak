@@ -109,7 +109,8 @@ const ctxSorteio = canvasSorteio.getContext('2d');
 // Palco do Tema "Amigo da Onça" (Tela 3 alternativa)
 const elPalcoAmigoOnca = document.getElementById('palco-amigo-onca');
 const elOncaViajante = document.getElementById('onca-viajante');
-const elVideoOncaSorteio = document.getElementById('video-onca-sorteio');
+const elVideoOncaCurto = document.getElementById('video-onca-curto');
+const elVideoOncaLongo = document.getElementById('video-onca-longo');
 const elOncaAcoesCentro = document.getElementById('onca-acoes-centro');
 const elBtnSortearOnca = document.getElementById('btn-sortear-onca');
 const elOncaStatusFim = document.getElementById('onca-status-fim');
@@ -119,6 +120,11 @@ const elOncaNomeSorteado = document.getElementById('onca-nome-sorteado');
 const elOncaTimerGrupo = document.getElementById('onca-timer-grupo');
 const elBtnAcelerarOnca = document.getElementById('btn-acelerar-onca');
 const elOncaTimerPill = document.getElementById('onca-timer-pill');
+const elOncaContadorGalho = document.getElementById('onca-contador-galho');
+const elOncaCenarioPlantas = document.getElementById('onca-cenario-plantas');
+const elVideoPlantas = document.getElementById('video-plantas');
+const elImgPlantas = document.getElementById('img-plantas');
+const elPataOncaMovimento = document.getElementById('pata-onca-movimento');
 
 // Relógio de 18 segundos (ou tempo configurado)
 const elCamadaRelogio = document.getElementById('camada-relogio');
@@ -202,7 +208,6 @@ function mostrarTela(nomeTela) {
   );
 
   if (nomeTela === 'sorteio' && estado.temaAtual === 'onca') {
-    elVideoOncaSorteio.play().catch(() => {});
     atualizarControlesOnca();
   } else {
     interromperAnimacaoOnca();
@@ -246,7 +251,12 @@ elMenuReiniciarSorteio.addEventListener('click', () => {
     return;
   }
   cancelarRelogioSeAtivo();
-  prepararNovoSorteio();
+  const deveRecolherPlantas =
+    estado.temaAtual === 'onca' &&
+    estado.telaAtual === 'sorteio' &&
+    cenarioPlantas.estado !== 'oculto';
+
+  prepararNovoSorteio(deveRecolherPlantas);
   mostrarTela('sorteio');
 });
 
@@ -318,9 +328,6 @@ function aplicarTema(novoTema, salvar = true) {
 
   if (ehOnca) {
     cancelarRelogioSeAtivo();
-    if (estado.telaAtual === 'sorteio') {
-      elVideoOncaSorteio.play().catch(() => {});
-    }
   } else {
     interromperAnimacaoOnca();
   }
@@ -1591,7 +1598,7 @@ function desenharGloboSorteio(agora) {
 
 // --- Controle da Tela 3 (Sorteado da Vez -> Sorteados) ---
 
-function prepararNovoSorteio() {
+function prepararNovoSorteio(recolherPlantasAnimado = false) {
   estado.disponiveis = embaralharFisherYates(estado.participantes);
   estado.sorteadoDaVez = null;
   estado.historicoSorteados = [];
@@ -1608,16 +1615,21 @@ function prepararNovoSorteio() {
   elOrdemSorteadoVez.classList.remove('sumindo');
 
   criarBolinhasFidedignas(estado.disponiveis);
-  resetarPalcoOnca();
+  resetarPalcoOnca(recolherPlantasAnimado);
   renderizarHistoricoSorteados();
   atualizarControlesSorteio();
 }
 
 function atualizarControlesSorteio() {
   const restantes = estado.disponiveis.length;
+  const textoOnca =
+    restantes === 1 ? '1 Restante' : `${restantes} Restantes`;
+  if (elOncaContadorGalho) {
+    elOncaContadorGalho.textContent = textoOnca;
+  }
+
   if (estado.temaAtual === 'onca') {
-    elIndicadorRestantes.textContent =
-      restantes === 1 ? '1 participante restante' : `${restantes} participantes restantes`;
+    elIndicadorRestantes.textContent = textoOnca;
   } else {
     elIndicadorRestantes.textContent =
       restantes === 1 ? '1 bolinha no globo' : `${restantes} bolinhas no globo`;
@@ -1759,19 +1771,25 @@ function finalizarGiroERevelar() {
 elBtnSortear.addEventListener('click', iniciarGiroSorteio);
 
 // ============================================================================
-// 7.5. SORTEIO DO TEMA "AMIGO DA ONÇA" (TRAVESSIA LINEAR + CRONÔMETRO + CORRIDA)
+// 7.5. SORTEIO DO TEMA "AMIGO DA ONÇA" (5x onca.mp4 + 1x Untitled SEM PULO)
 // ----------------------------------------------------------------------------
-// Controlado por requestAnimationFrame para permitir:
-// 1. Travessia linear suave (patas entrando do topo -> 1x no centro -> 1.94x atrás do nome)
-// 2. Cronômetro ao vivo ao lado do contador de restantes
-// 3. Botão "X" que acelera o restante do percurso para <= 1 segundo (a onça corre!)
+// Trata a união de 5 repetições de onca.mp4 + 1 reprodução do Untitled como
+// um ÚNICO vídeo contínuo, usando 2 elementos <video> sobrepostos no mesmo
+// quadro para troca instantânea sem piscar nem distorcer:
+// - Descida vertical com curva exponencial acentuada (Math.pow(p, 3.0)): bem
+//   mais lenta no topo (longe) e acelerando ao se aproximar da base.
+// - Taxa de reprodução constante sincronizada à duração total combinada.
 // ============================================================================
+const LOOPS_VIDEO_CURTO = 5;
+
 const oncaAnim = {
   ativo: false,
   acelerando: false,
   progresso: 0,           // 0.0 (topo fora da tela) até 1.0 (sumiu atrás do nome)
   velocidadePorMs: 0,     // Avanço de progresso por milissegundo
   ultimoFrame: 0,
+  faseVideo: 'curto',     // 'curto' (5 repetições de onca.mp4) | 'longo' (Untitled)
+  loopsConcluidos: 0,     // Quantas vezes o vídeo curto já rodou (0..5)
 };
 
 function formatarTimerOnca(segundosRestantes) {
@@ -1781,21 +1799,319 @@ function formatarTimerOnca(segundosRestantes) {
   return `${String(mins).padStart(2, '0')}:${String(segs).padStart(2, '0')}`;
 }
 
-function aplicarPosicaoOnca(p) {
-  const topVh = p * 100;
-  const translateYPct = p <= 0.5 ? -100 + p * 100 : -50 + (p - 0.5) * 140;
-  const escala = 0.06 + p * 1.88; // 0.06 -> 1.00 (50%) -> 1.94 (100%)
-  elOncaViajante.style.top = `${topVh.toFixed(3)}vh`;
-  elOncaViajante.style.transform = `translate(-50%, ${translateYPct.toFixed(3)}%) scale(${escala.toFixed(4)})`;
+function obterDuracaoCurto() {
+  const d = elVideoOncaCurto.duration;
+  return Number.isFinite(d) && d > 0 ? d : 1.6;
 }
 
+function obterDuracaoLongo() {
+  const d = elVideoOncaLongo.duration;
+  return Number.isFinite(d) && d > 0 ? d : 37;
+}
+
+/** Duração natural total combinada: 5x vídeo curto + 1x vídeo longo */
+function obterDuracaoCombinadaVideoOnca() {
+  return LOOPS_VIDEO_CURTO * obterDuracaoCurto() + obterDuracaoLongo();
+}
+
+/** Calcula quanto tempo natural ainda resta no vídeo combinado (curto + longo) */
+function obterTempoRestanteCombinado() {
+  const dCurto = obterDuracaoCurto();
+  const dLongo = obterDuracaoLongo();
+
+  if (oncaAnim.faseVideo === 'curto') {
+    const restanteLoopAtual = Math.max(0, dCurto - elVideoOncaCurto.currentTime);
+    const loopsRestantesDepois = Math.max(0, LOOPS_VIDEO_CURTO - 1 - oncaAnim.loopsConcluidos);
+    return restanteLoopAtual + loopsRestantesDepois * dCurto + dLongo;
+  }
+  return Math.max(0.1, dLongo - elVideoOncaLongo.currentTime);
+}
+
+/** Define a mesma playbackRate nos dois vídeos para manter continuidade perfeita */
+function ajustarVelocidadeVideoOnca(tempoAlvoSeg, tempoRestanteCombinadoSeg = null) {
+  const duracaoRef =
+    tempoRestanteCombinadoSeg !== null
+      ? tempoRestanteCombinadoSeg
+      : obterDuracaoCombinadaVideoOnca();
+  const taxaIdeal = duracaoRef / Math.max(0.25, tempoAlvoSeg);
+  const taxaSegura = Math.min(16, Math.max(0.1, taxaIdeal));
+
+  elVideoOncaCurto.playbackRate = taxaSegura;
+  elVideoOncaLongo.playbackRate = taxaSegura;
+}
+
+/** Alterna instantaneamente do 5º loop de onca.mp4 para o vídeo Untitled sem piscar */
+function trocarParaVideoLongo() {
+  if (!oncaAnim.ativo || oncaAnim.faseVideo === 'longo') return;
+
+  oncaAnim.faseVideo = 'longo';
+  elVideoOncaLongo.currentTime = 0;
+  elVideoOncaLongo.play().catch(() => {});
+
+  // Ativa o vídeo longo por cima antes de pausar o curto (zero quadro vazio!)
+  elVideoOncaLongo.classList.add('ativo');
+  elVideoOncaCurto.classList.remove('ativo');
+  elVideoOncaCurto.pause();
+}
+
+/**
+ * Posiciona e escala a onça em perspectiva exponencial com entrada imediata:
+ * - O termo linear suave (0.14 * p) garante que já na 1ª repetição do vídeo curto
+ *   a onça apareça visivelmente entrando pelo topo (sem ficar vários segundos oculta).
+ * - O termo exponencial (0.86 * p^2.6) mantém a descida bem lenta no topo e acelera
+ *   progressivamente conforme ela se aproxima até sumir atrás da área do nome.
+ */
+function aplicarPosicaoOnca(p) {
+  const t = Math.min(1, Math.max(0, p));
+  const curva = 0.14 * t + 0.86 * Math.pow(t, 2.6);
+
+  const escalaMin = 0.14;
+  const escalaMax = 1.94;
+  const escala = escalaMin + curva * (escalaMax - escalaMin);
+
+  const alturaTela = window.innerHeight || 900;
+  const alturaVideo = elOncaViajante.offsetHeight || 450;
+  const alturaAreaNome = elOncaNomeBar.offsetHeight || 150;
+
+  // Compensa a margem creme inferior do próprio vídeo para as patas surgirem já no 1º loop
+  const yInicio = -(escalaMin * alturaVideo * 0.45);
+  // Em p = 1: topo do vídeo cruza exatamente para trás do topo da área preta do nome
+  const yFim = alturaTela - alturaAreaNome * 0.85;
+
+  const yAtual = yInicio + curva * (yFim - yInicio);
+
+  elOncaViajante.style.top = `${yAtual.toFixed(2)}px`;
+  elOncaViajante.style.transform = `translateX(-50%) scale(${escala.toFixed(4)})`;
+}
+
+// ============================================================================
+// 7.6. CENÁRIO INFERIOR DE PLANTAS (ENTRADA NO 1º SORTEIO + REVERSO NO RESET)
+// ----------------------------------------------------------------------------
+// - 1º sorteio: roda plantas-cenario.mp4 até o fim e troca para plantas-cenario.png
+// - Permanece fixo na tela até o fim dos sorteios
+// - Ao clicar em "Reiniciar Sorteio": troca de volta para o vídeo e reproduz
+//   de trás para frente via requestAnimationFrame, recolhendo o cenário!
+// ============================================================================
+const cenarioPlantas = {
+  estado: 'oculto', // 'oculto' | 'entrando' | 'fixo' | 'recolhendo'
+  ultimoFrameReverso: 0,
+  timerOcultarVideo: null,
+};
+
+function limparTimerPlantas() {
+  if (cenarioPlantas.timerOcultarVideo) {
+    clearTimeout(cenarioPlantas.timerOcultarVideo);
+    cenarioPlantas.timerOcultarVideo = null;
+  }
+}
+
+function ocultarPlantasImediatamente() {
+  limparTimerPlantas();
+  cenarioPlantas.estado = 'oculto';
+  elVideoPlantas.pause();
+  elVideoPlantas.currentTime = 0;
+  elVideoPlantas.classList.remove('ativo');
+  elImgPlantas.classList.remove('ativo');
+  elOncaCenarioPlantas.classList.remove('visivel');
+  elOncaCenarioPlantas.setAttribute('aria-hidden', 'true');
+}
+
+function iniciarEntradaPlantas() {
+  if (cenarioPlantas.estado === 'fixo' || cenarioPlantas.estado === 'entrando') return;
+
+  limparTimerPlantas();
+  cenarioPlantas.estado = 'entrando';
+  elOncaCenarioPlantas.classList.add('visivel');
+  elOncaCenarioPlantas.setAttribute('aria-hidden', 'false');
+
+  elImgPlantas.classList.remove('ativo');
+  elVideoPlantas.classList.add('ativo');
+  elVideoPlantas.currentTime = 0;
+  elVideoPlantas.play().catch(() => {
+    fixarImagemPlantas();
+  });
+}
+
+/**
+ * Transição sem "vazio" nem piscada:
+ * 1. Mantém o último frame do vídeo 100% opaco (por baixo, z-index 1).
+ * 2. Faz a imagem surgir suavemente por cima (z-index 2, opacity 0 -> 1 em 1s).
+ * 3. Só depois que a imagem está 100% visível, oculta o vídeo de baixo!
+ */
+function fixarImagemPlantas() {
+  if (cenarioPlantas.estado !== 'entrando') return;
+
+  limparTimerPlantas();
+  cenarioPlantas.estado = 'fixo';
+  elVideoPlantas.pause();
+
+  // Imagem entra por cima enquanto o vídeo segue 100% opaco por baixo
+  elImgPlantas.classList.add('ativo');
+
+  cenarioPlantas.timerOcultarVideo = setTimeout(() => {
+    cenarioPlantas.timerOcultarVideo = null;
+    if (cenarioPlantas.estado === 'fixo') {
+      elVideoPlantas.classList.remove('ativo');
+    }
+  }, 1050);
+}
+
+function recolherCenarioPlantas() {
+  if (cenarioPlantas.estado === 'oculto' || cenarioPlantas.estado === 'recolhendo') return;
+
+  limparTimerPlantas();
+  const duracao =
+    Number.isFinite(elVideoPlantas.duration) && elVideoPlantas.duration > 0
+      ? elVideoPlantas.duration
+      : 3;
+
+  const estavaFixo = cenarioPlantas.estado === 'fixo';
+  cenarioPlantas.estado = 'recolhendo';
+  cenarioPlantas.ultimoFrameReverso = performance.now();
+
+  elVideoPlantas.pause();
+  if (estavaFixo) {
+    elVideoPlantas.currentTime = Math.max(0, duracao - 0.03);
+  }
+
+  // Reexibe o vídeo 100% sólido por baixo antes de a imagem sair de cima (zero piscada!)
+  elOncaCenarioPlantas.classList.add('visivel');
+  elVideoPlantas.classList.add('ativo');
+  elImgPlantas.classList.remove('ativo');
+}
+
+/** Avança o vídeo de plantas de trás para frente suavemente (compatível com todos os navegadores) */
+function atualizarReversoPlantas(agora) {
+  if (cenarioPlantas.estado !== 'recolhendo') return;
+
+  const dtSeg = Math.min((agora - cenarioPlantas.ultimoFrameReverso) / 1000, 0.08);
+  cenarioPlantas.ultimoFrameReverso = agora;
+
+  const proximoTempo = elVideoPlantas.currentTime - dtSeg;
+  if (proximoTempo <= 0.03) {
+    ocultarPlantasImediatamente();
+  } else {
+    elVideoPlantas.currentTime = proximoTempo;
+  }
+}
+
+elVideoPlantas.addEventListener('ended', fixarImagemPlantas);
+
+// ============================================================================
+// 7.7. VARREDURA DA PATA DE ONÇA EM ARCO CONTÍNUO DE MEIA-LUA (1500ms)
+// ----------------------------------------------------------------------------
+// Animada por curva paramétrica única em requestAnimationFrame (sem paradas
+// intermediárias de keyframes!), garantindo velocidade fluida e contínua:
+// - xVw: 18vw -> 50vw -> 82vw (movimento único e suave)
+// - yVh: arco contínuo em seno (sai fora da tela -> 30vh no centro -> sai fora)
+// - rotDeg: -22deg -> 0deg -> +22deg
+// - scale: 1.10 (entrando) -> 1.00 (arrasto central) -> 1.10 (levantando)
+// - clip-path do nome acompanha em tempo real a posição X exata da pata!
+// ============================================================================
+const pataSwipe = {
+  ativo: false,
+  inicioMs: 0,
+  duracaoMs: 1500,
+  limpouCallback: false,
+  onClear: null,
+  onComplete: null,
+};
+
+function cancelarPawSwipe() {
+  pataSwipe.ativo = false;
+  pataSwipe.limpouCallback = false;
+  pataSwipe.onClear = null;
+  pataSwipe.onComplete = null;
+  elPataOncaMovimento.classList.remove('varrendo');
+  elPataOncaMovimento.style.transform =
+    'translate3d(calc(18vw - 50%), 32vh, 0) rotate(-22deg) scale(1.1)';
+  elOncaNomeBar.style.clipPath = '';
+}
+
+function atualizarPawSwipe(agora) {
+  if (!pataSwipe.ativo) return;
+
+  const decorrido = agora - pataSwipe.inicioMs;
+  const t = Math.min(1, Math.max(0, decorrido / pataSwipe.duracaoMs));
+
+  // Curva senoidal única de velocidade contínua (acelera suavemente, flui sem pausas e desacelera ao sair)
+  const u = 0.5 - 0.5 * Math.cos(Math.PI * t);
+
+  // Trajetória contínua em meia-lua:
+  const xVw = 18 + u * 64;                                      // 18vw -> 50vw -> 82vw
+  const arco = Math.pow(Math.sin(Math.PI * u), 0.72);           // 0 -> 1 -> 0 (arco amplo e fluido)
+  const yVh = 32 * (1 - arco) + 1 * arco;                       // 32vh (fora) -> 1vh (garras ~30vh) -> 32vh (fora)
+  const rotDeg = -22 + u * 44;                                  // -22deg -> 0deg -> +22deg
+  const escala = 1.0 + 0.1 * Math.pow(Math.abs(2 * u - 1), 3);  // 1.10 -> 1.00 contínuo -> 1.10
+
+  elPataOncaMovimento.style.transform =
+    `translate3d(calc(${xVw.toFixed(3)}vw - 50%), ${yVh.toFixed(3)}vh, 0) ` +
+    `rotate(${rotDeg.toFixed(2)}deg) scale(${escala.toFixed(4)})`;
+
+  // Apaga o texto progressivamente acompanhando exatamente o centro X da pata
+  const rectNome = elOncaNomeBar.getBoundingClientRect();
+  if (rectNome.width > 0) {
+    const pataXpx = (xVw / 100) * window.innerWidth;
+    const pctApagado = Math.min(100, Math.max(0, ((pataXpx - rectNome.left) / rectNome.width) * 100));
+    elOncaNomeBar.style.clipPath = `inset(0 0 0 ${pctApagado.toFixed(1)}%)`;
+  }
+
+  // Exatamente aos 600ms dispara o callback para limpar/ocultar o texto anterior
+  if (!pataSwipe.limpouCallback && decorrido >= 600) {
+    pataSwipe.limpouCallback = true;
+    if (typeof pataSwipe.onClear === 'function') {
+      pataSwipe.onClear();
+    }
+  }
+
+  // Ao finalizar os 1500ms reseta o estado e dispara o próximo sorteio
+  if (t >= 1) {
+    const cbFinal = pataSwipe.onComplete;
+    cancelarPawSwipe();
+    if (typeof cbFinal === 'function') {
+      cbFinal();
+    }
+  }
+}
+
+/**
+ * Dispara a animação fluida da pata em meia-lua (1.5s) para limpar o nome anterior.
+ * @param {Function} [onClearCallback] - Executado aos 600ms.
+ * @param {Function} [onCompleteCallback] - Executado ao término dos 1500ms.
+ */
+function triggerPawSwipe(onClearCallback, onCompleteCallback) {
+  cancelarPawSwipe();
+  pataSwipe.ativo = true;
+  pataSwipe.inicioMs = performance.now();
+  pataSwipe.limpouCallback = false;
+  pataSwipe.onClear = onClearCallback || null;
+  pataSwipe.onComplete = onCompleteCallback || null;
+
+  elPataOncaMovimento.classList.add('varrendo');
+  atualizarPawSwipe(pataSwipe.inicioMs);
+}
+
+// Exposta no escopo global para testes manuais no console se desejar estudar
+window.triggerPawSwipe = triggerPawSwipe;
+
 function interromperAnimacaoOnca() {
+  cancelarPawSwipe();
   oncaAnim.ativo = false;
   oncaAnim.acelerando = false;
   oncaAnim.progresso = 0;
+  oncaAnim.faseVideo = 'curto';
+  oncaAnim.loopsConcluidos = 0;
   estado.oncaAnimando = false;
 
-  elVideoOncaSorteio.playbackRate = CONFIG.VELOCIDADE_VIDEO_ONCA;
+  elVideoOncaCurto.pause();
+  elVideoOncaLongo.pause();
+  elVideoOncaCurto.currentTime = 0;
+  elVideoOncaLongo.currentTime = 0;
+  elVideoOncaCurto.playbackRate = 1;
+  elVideoOncaLongo.playbackRate = 1;
+
+  elVideoOncaCurto.classList.add('ativo');
+  elVideoOncaLongo.classList.remove('ativo');
   elOncaViajante.classList.remove('atravessando');
   aplicarPosicaoOnca(0);
 
@@ -1807,11 +2123,17 @@ function interromperAnimacaoOnca() {
   elOncaAcoesCentro.classList.remove('oculto');
 }
 
-function resetarPalcoOnca() {
+function resetarPalcoOnca(recolherPlantasAnimado = false) {
   interromperAnimacaoOnca();
   elOncaNomeBar.classList.remove('visivel');
   elOncaNomeSorteado.textContent = '';
   elOncaOrdemSorteado.textContent = '';
+
+  if (recolherPlantasAnimado) {
+    recolherCenarioPlantas();
+  } else {
+    ocultarPlantasImediatamente();
+  }
   atualizarControlesOnca();
 }
 
@@ -1839,12 +2161,11 @@ function acelerarCorridaOnca() {
   elOncaTimerPill.classList.add('acelerando');
 
   const restante = Math.max(0.01, 1 - oncaAnim.progresso);
-  // Cumpre o percurso restante em até 1 segundo (entre 280ms e 920ms conforme o quanto falta)
   const duracaoCorridaMs = Math.min(920, Math.max(280, restante * 950));
   oncaAnim.velocidadePorMs = restante / duracaoCorridaMs;
 
-  // Acelera também o vídeo para dar a sensação real de que a onça passou a correr!
-  elVideoOncaSorteio.playbackRate = 3.4;
+  // Acelera o vídeo combinado restante proporcionalmente para concluir em <= 1 segundo
+  ajustarVelocidadeVideoOnca(duracaoCorridaMs / 1000, obterTempoRestanteCombinado());
 }
 
 /** Chamado a cada frame pelo loopPrincipal enquanto a onça está cruzando a tela */
@@ -1857,6 +2178,14 @@ function atualizarAnimacaoOnca(agora) {
   oncaAnim.progresso = Math.min(1, oncaAnim.progresso + dt * oncaAnim.velocidadePorMs);
   aplicarPosicaoOnca(oncaAnim.progresso);
 
+  // Troca antecipada em 35ms no fim de cada loop do vídeo curto para evitar qualquer pausa
+  if (oncaAnim.faseVideo === 'curto') {
+    const dCurto = obterDuracaoCurto();
+    if (dCurto > 0.2 && elVideoOncaCurto.currentTime >= dCurto - 0.035) {
+      avancarLoopVideoCurto();
+    }
+  }
+
   // Atualiza o cronômetro com o tempo restante real
   const restanteProgresso = Math.max(0, 1 - oncaAnim.progresso);
   const msRestantes = oncaAnim.velocidadePorMs > 0 ? restanteProgresso / oncaAnim.velocidadePorMs : 0;
@@ -1868,12 +2197,63 @@ function atualizarAnimacaoOnca(agora) {
   }
 }
 
+function avancarLoopVideoCurto() {
+  if (!oncaAnim.ativo || oncaAnim.faseVideo !== 'curto') return;
+
+  oncaAnim.loopsConcluidos += 1;
+  if (oncaAnim.loopsConcluidos < LOOPS_VIDEO_CURTO) {
+    elVideoOncaCurto.currentTime = 0;
+    elVideoOncaCurto.play().catch(() => {});
+  } else {
+    trocarParaVideoLongo();
+  }
+}
+
 function iniciarSorteioOnca() {
-  if (estado.oncaAnimando || estado.disponiveis.length === 0) return;
+  if (estado.oncaAnimando || oncaAnim.ativo || pataSwipe.ativo || estado.disponiveis.length === 0) {
+    return;
+  }
 
   estado.oncaAnimando = true;
+  elBtnSortearOnca.blur();
 
-  // Retira 1 participante sem repetição (também remove 1 bolinha para manter sincronia)
+  // 1. Esconde o botão SORTEAR imediatamente
+  elOncaAcoesCentro.classList.add('oculto');
+  elBtnSortearOnca.disabled = true;
+
+  // Se já existe um nome sorteado na base, passa a pata em meia-lua (1.5s) para limpar antes do próximo!
+  const temNomeAnterior =
+    elOncaNomeBar.classList.contains('visivel') &&
+    elOncaNomeSorteado.textContent.trim().length > 0;
+
+  if (temNomeAnterior) {
+    triggerPawSwipe(
+      () => {
+        // Callback aos 600ms: limpa/oculta o nome do sorteado anterior
+        elOncaNomeBar.classList.remove('visivel');
+        elOncaOrdemSorteado.textContent = '';
+        elOncaNomeSorteado.textContent = '';
+      },
+      () => {
+        // Ao concluir os 1500ms da pata, inicia o novo sorteio normalmente
+        if (estado.telaAtual === 'sorteio' && estado.temaAtual === 'onca') {
+          executarSorteioOnca();
+        }
+      }
+    );
+  } else {
+    executarSorteioOnca();
+  }
+}
+
+function executarSorteioOnca() {
+  if (estado.disponiveis.length === 0) {
+    estado.oncaAnimando = false;
+    elOncaAcoesCentro.classList.remove('oculto');
+    atualizarControlesOnca();
+    return;
+  }
+
   const nomeSorteado = estado.disponiveis.pop();
   if (globoSorteio.bolinhas.length > 0) {
     globoSorteio.bolinhas.pop();
@@ -1886,42 +2266,58 @@ function iniciarSorteioOnca() {
   renderizarHistoricoSorteados();
   atualizarControlesSorteio();
 
-  // 1. Esconde o botão SORTEAR
-  elOncaAcoesCentro.classList.add('oculto');
-  elBtnSortearOnca.disabled = true;
+  // 2. No 1º sorteio, faz surgir o cenário inferior de plantas (vídeo -> imagem fixa)
+  iniciarEntradaPlantas();
 
-  // 2. Faz o nome sorteado surgir na base da tela (por cima da onça)
-  elOncaNomeBar.classList.remove('visivel');
+  // 3. Faz o número e o nome sorteado surgirem na área preta central das plantas
+  elOncaNomeBar.classList.remove('visivel', 'limpando-texto');
   void elOncaNomeBar.offsetWidth;
   elOncaOrdemSorteado.textContent = `${estado.contadorOrdem}º SORTEADO`;
   elOncaNomeSorteado.textContent = nomeSorteado;
   elOncaNomeBar.classList.add('visivel');
 
-  // 3. Configura a travessia linear com o tempo salvo em "Duração de andar da onça"
-  const duracaoMs = Math.max(3000, CONFIG.DURACAO_ANDAR_ONCA_SEG * 1000);
+  // 4. Inicia o vídeo combinado (5x onca.mp4 + 1x Untitled) como um único vídeo contínuo
+  const duracaoSeg = Math.max(3, CONFIG.DURACAO_ANDAR_ONCA_SEG);
+  const duracaoMs = duracaoSeg * 1000;
   oncaAnim.ativo = true;
   oncaAnim.acelerando = false;
   oncaAnim.progresso = 0;
   oncaAnim.velocidadePorMs = 1 / duracaoMs;
   oncaAnim.ultimoFrame = performance.now();
+  oncaAnim.faseVideo = 'curto';
+  oncaAnim.loopsConcluidos = 0;
 
-  elVideoOncaSorteio.playbackRate = CONFIG.VELOCIDADE_VIDEO_ONCA;
-  elVideoOncaSorteio.play().catch(() => {});
+  // Prepara ambos os vídeos no frame 0 e exibe o curto inicialmente
+  elVideoOncaLongo.pause();
+  elVideoOncaLongo.currentTime = 0;
+  elVideoOncaLongo.classList.remove('ativo');
+
+  elVideoOncaCurto.currentTime = 0;
+  elVideoOncaCurto.classList.add('ativo');
+  ajustarVelocidadeVideoOnca(duracaoSeg);
+  elVideoOncaCurto.play().catch(() => {});
 
   aplicarPosicaoOnca(0);
   elOncaViajante.classList.add('atravessando');
 
-  // 4. Mostra o cronômetro e o botão X ao lado do contador de restantes
-  elOncaTimerPill.textContent = formatarTimerOnca(CONFIG.DURACAO_ANDAR_ONCA_SEG);
+  // 5. Mostra o cronômetro e o botão X ao lado do contador de restantes
+  elOncaTimerPill.textContent = formatarTimerOnca(duracaoSeg);
   elOncaTimerPill.classList.remove('acelerando');
   elBtnAcelerarOnca.disabled = false;
   elOncaTimerGrupo.classList.add('visivel');
   elOncaTimerGrupo.setAttribute('aria-hidden', 'false');
 }
 
-elVideoOncaSorteio.addEventListener('ended', () => {
-  elVideoOncaSorteio.currentTime = 0;
-  elVideoOncaSorteio.play().catch(() => {});
+// Fallback caso o evento ended dispare antes do checador de frame
+elVideoOncaCurto.addEventListener('ended', avancarLoopVideoCurto);
+
+// Reajusta a taxa caso os metadados de qualquer um dos dois vídeos carreguem depois
+[elVideoOncaCurto, elVideoOncaLongo].forEach((vid) => {
+  vid.addEventListener('loadedmetadata', () => {
+    if (oncaAnim.ativo && !oncaAnim.acelerando) {
+      ajustarVelocidadeVideoOnca(Math.max(3, CONFIG.DURACAO_ANDAR_ONCA_SEG));
+    }
+  });
 });
 
 elBtnSortearOnca.addEventListener('click', iniciarSorteioOnca);
@@ -2279,6 +2675,74 @@ document.addEventListener('fullscreenchange', atualizarVisualBotaoTelaCheia);
 document.addEventListener('webkitfullscreenchange', atualizarVisualBotaoTelaCheia);
 
 // ============================================================================
+// 8.7. ATALHOS DE TECLADO NA TELA DE SORTEIO (BINGO E AMIGO DA ONÇA)
+// ----------------------------------------------------------------------------
+// - Espaço / Enter: aciona o sorteio (tanto no Bingo quanto no Amigo da Onça).
+// - Delete (Amigo da Onça): acelera o fim da travessia da onça (igual ao "X").
+// - Delete (Bingo com cronômetro ativo): cancela/encerra o cronômetro (igual ao "X").
+// - Espaço (Bingo com cronômetro ativo): pausa e despausa a contagem.
+// ============================================================================
+document.addEventListener('keydown', (evento) => {
+  // Só atua na tela de sorteio e quando o menu lateral está fechado
+  if (estado.telaAtual !== 'sorteio') return;
+  if (elMenuLateral.classList.contains('aberto')) return;
+
+  // Ignora se o foco estiver em algum campo editável
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+  const ehEspaco = evento.code === 'Space' || evento.key === ' ';
+  const ehEnter = evento.key === 'Enter';
+  const ehDelete = evento.key === 'Delete';
+
+  if (!ehEspaco && !ehEnter && !ehDelete) return;
+
+  // --- MODO AMIGO DA ONÇA ---
+  if (estado.temaAtual === 'onca') {
+    if (ehDelete && oncaAnim.ativo && !oncaAnim.acelerando) {
+      evento.preventDefault();
+      acelerarCorridaOnca();
+      return;
+    }
+
+    if (ehEspaco || ehEnter) {
+      // Sempre bloqueia ação nativa do navegador (evita clique em botão focado durante a animação!)
+      evento.preventDefault();
+      if (
+        !evento.repeat &&
+        !estado.oncaAnimando &&
+        !oncaAnim.ativo &&
+        !elBtnSortearOnca.disabled
+      ) {
+        iniciarSorteioOnca();
+      }
+    }
+    return;
+  }
+
+  // --- MODO BINGO PADRÃO ---
+  if (estado.relogioAtivo) {
+    if (ehDelete) {
+      evento.preventDefault();
+      cancelarRelogioSeAtivo();
+      return;
+    }
+    if (ehEspaco) {
+      evento.preventDefault();
+      if (!evento.repeat) alternarPausaCronometro();
+    }
+    return;
+  }
+
+  if (ehEspaco || ehEnter) {
+    evento.preventDefault();
+    if (!evento.repeat && !estado.girando && !elBtnSortear.disabled) {
+      iniciarGiroSorteio();
+    }
+  }
+});
+
+// ============================================================================
 // 9. LOOP PRINCIPAL DE ANIMAÇÃO (60FPS) E INICIALIZAÇÃO DO APP
 // ============================================================================
 function loopPrincipal(agora) {
@@ -2287,6 +2751,8 @@ function loopPrincipal(agora) {
   } else if (estado.telaAtual === 'sorteio') {
     if (estado.temaAtual === 'onca') {
       atualizarAnimacaoOnca(agora);
+      atualizarReversoPlantas(agora);
+      atualizarPawSwipe(agora);
     } else {
       desenharGloboSorteio(agora);
     }

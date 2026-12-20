@@ -32,8 +32,8 @@
   -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 
-  <!-- Folha de estilos principal (parâmetro ?v=7 evita cache antigo no GitHub Pages) -->
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <!-- Folha de estilos principal (parâmetro ?v=23 evita cache antigo no GitHub Pages) -->
+  <link rel="stylesheet" href="styles.css?v=23" />
 </head>
 <body>
 
@@ -349,10 +349,13 @@
         </div>
       </div>
 
-      <!-- Indicador de restantes + Cronômetro da onça (com botão X) + Tela Cheia mobile -->
+      <!-- Indicador de restantes + Cronômetro da onça (abaixo do contador) + Tela Cheia mobile -->
       <div class="topo-direita">
-        <!-- Controles do cronômetro da onça (aparecem somente enquanto ela cruza a tela) -->
+        <span id="indicador-restantes" class="indicador-restantes">0 no globo</span>
+
+        <!-- Cronômetro 4x da onça + botão X logo abaixo (aparecem somente enquanto ela anda) -->
         <div id="onca-timer-grupo" class="onca-timer-grupo" aria-hidden="true">
+          <span id="onca-timer-pill" class="onca-timer-pill" aria-live="off">00:30</span>
           <button
             type="button"
             id="btn-acelerar-onca"
@@ -362,10 +365,7 @@
           >
             &times;
           </button>
-          <span id="onca-timer-pill" class="onca-timer-pill" aria-live="off">00:30</span>
         </div>
-
-        <span id="indicador-restantes" class="indicador-restantes">0 no globo</span>
         <button
           type="button"
           class="btn-tela-cheia js-btn-tela-cheia"
@@ -392,9 +392,8 @@
     <div class="sorteio-grid">
       <!-- COLUNA ESQUERDA: Sorteado da Vez + Histórico de Sorteados -->
       <div class="coluna-resultados">
-        <!-- Card de destaque do participante sorteado na rodada atual (fica dourado ao sortear) -->
+        <!-- Card de destaque do participante sorteado na rodada atual (sem legenda "SORTEADO DA VEZ") -->
         <div id="card-sorteado-vez" class="card-sorteado-vez" aria-live="polite">
-          <span class="rotulo-sorteado-vez">SORTEADO DA VEZ</span>
           <div id="valor-sorteado-vez" class="valor-sorteado-vez vazio">
             AGUARDANDO SORTEIO
           </div>
@@ -468,12 +467,51 @@
       ========================================================================
     -->
     <div id="palco-amigo-onca" class="palco-amigo-onca" aria-hidden="true">
+      <!-- Galho superior direito (PNG transparente) com contador arqueado (raio ~100px) dentro do tronco -->
+      <div id="onca-galho-wrap" class="onca-galho-wrap" aria-live="polite">
+        <img
+          src="assets/galho-onca.png"
+          alt=""
+          aria-hidden="true"
+          class="img-galho-onca"
+          draggable="false"
+        />
+        <svg
+          class="svg-contador-galho"
+          viewBox="0 0 1000 498"
+          preserveAspectRatio="none"
+          aria-hidden="false"
+        >
+          <defs>
+            <!-- Arco circular de raio ~100px em tela (182 no viewBox 1000px), centro em x = 700 (30% da direita) -->
+            <path id="curva-tronco-galho" d="M 550,243 A 350,350 0 0,1 850,243" />
+          </defs>
+          <text class="onca-contador-galho">
+            <textPath id="onca-contador-galho" href="#curva-tronco-galho" startOffset="50%" text-anchor="middle">
+              0 Restantes
+            </textPath>
+          </text>
+        </svg>
+      </div>
+
+      <!--
+        Dois vídeos pré-carregados sobrepostos no mesmo quadro (troca sem piscar):
+        1. #video-onca-curto (onca.mp4): roda 5x no início lento lá no topo.
+        2. #video-onca-longo (Untitled_Scene...): assume imediatamente no resto da descida.
+      -->
       <div id="onca-viajante" class="onca-viajante">
         <video
-          id="video-onca-sorteio"
-          class="video-onca-sorteio"
+          id="video-onca-curto"
+          class="video-onca-sorteio video-onca-camada ativo"
           src="assets/onca.mp4"
-          loop
+          muted
+          playsinline
+          preload="auto"
+        ></video>
+        <video
+          id="video-onca-longo"
+          class="video-onca-sorteio video-onca-camada video-onca-sobreposto"
+          src="assets/Untitled_Scene_12-19_20_44_22_20261220141058.mp4"
           muted
           playsinline
           preload="auto"
@@ -504,9 +542,52 @@
         <span id="onca-status-fim" class="onca-status-fim" aria-live="polite"></span>
       </div>
 
+      <!--
+        Cenário inferior de plantas (somente o terço inferior da altura, largura 100vw):
+        - No 1º sorteio: roda #video-plantas até o fim e troca para #img-plantas.
+        - Permanece até o fim dos sorteios.
+        - Ao clicar em "Reiniciar Sorteio": troca de volta para #video-plantas e
+          reproduz de trás para frente, recolhendo o cenário.
+      -->
+      <div id="onca-cenario-plantas" class="onca-cenario-plantas" aria-hidden="true">
+        <video
+          id="video-plantas"
+          class="plantas-midia plantas-video"
+          src="assets/plantas-cenario.mp4"
+          muted
+          playsinline
+          preload="auto"
+        ></video>
+        <img
+          id="img-plantas"
+          class="plantas-midia plantas-img"
+          src="assets/plantas-cenario.png?v=2"
+          alt=""
+          draggable="false"
+        />
+      </div>
+
+      <!-- Número e nome do sorteado posicionados exatamente na área preta central das plantas -->
       <div id="onca-nome-bar" class="onca-nome-bar" aria-live="assertive">
         <span id="onca-ordem-sorteado" class="onca-ordem-sorteado"></span>
         <div id="onca-nome-sorteado" class="onca-nome-sorteado"></div>
+      </div>
+
+      <!--
+        Animação da pata de onça em arco de meia-lua (1.5s):
+        Passa por cima da vegetação e do nome do sorteado anterior para limpá-lo
+        antes do próximo sorteio.
+      -->
+      <div id="onca-pata-overlay" class="onca-pata-overlay" aria-hidden="true">
+        <div id="pata-onca-movimento" class="pata-onca-movimento">
+          <img
+            id="img-pata-onca"
+            class="img-pata-onca"
+            src="assets/pata-onca.png"
+            alt=""
+            draggable="false"
+          />
+        </div>
       </div>
     </div>
   </section>
@@ -749,6 +830,6 @@
   </section>
 
   <!-- Lógica principal do aplicativo -->
-  <script src="script.js?v=7"></script>
+  <script src="script.js?v=22"></script>
 </body>
 </html>
