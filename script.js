@@ -17,15 +17,20 @@
 // 1. CONFIGURAÇÕES GERAIS E PADRÕES
 // ============================================================================
 const CONFIG_PADRAO = {
-  DURACAO_GIRO_SEG: 4,         // Padrão: 4 segundos de giro do globo
-  TEMPO_RELOGIO_SEG: 18,       // Padrão: 18 segundos no cronômetro
+  DURACAO_GIRO_SEG: 4,         // Padrão (Globo): 4 segundos de giro
+  TEMPO_RELOGIO_SEG: 18,       // Padrão (Globo): 18 segundos no cronômetro
+  DURACAO_ANDAR_ONCA_SEG: 30,  // Padrão (Amigo da Onça): 30 segundos para cruzar a tela
+  VELOCIDADE_VIDEO_ONCA: 1.2,  // Reprodução padrão do vídeo da onça acelerada em 1,2x
 };
 
-const CHAVE_STORAGE_CONFIG = 'bingo_mak_config_v1';
+const CHAVE_STORAGE_CONFIG = 'bingo_mak_config_v2';
+const CHAVE_STORAGE_TEMA = 'bingo_mak_tema_v1';
 
 const CONFIG = {
   DURACAO_GIRO_MS: CONFIG_PADRAO.DURACAO_GIRO_SEG * 1000,
   TEMPO_RELOGIO_SEG: CONFIG_PADRAO.TEMPO_RELOGIO_SEG,
+  DURACAO_ANDAR_ONCA_SEG: CONFIG_PADRAO.DURACAO_ANDAR_ONCA_SEG,
+  VELOCIDADE_VIDEO_ONCA: CONFIG_PADRAO.VELOCIDADE_VIDEO_ONCA,
   CORES_BOLINHAS: [
     '#ef4444', // Vermelho
     '#f59e0b', // Dourado
@@ -57,6 +62,10 @@ const elBotoesTelaCheia = document.querySelectorAll('.js-btn-tela-cheia');
 const elMenuIrInicio = document.getElementById('menu-ir-inicio');
 const elMenuIrOrganizacao = document.getElementById('menu-ir-organizacao');
 const elMenuReiniciarSorteio = document.getElementById('menu-reiniciar-sorteio');
+const elMenuTrocarTema = document.getElementById('menu-trocar-tema');
+const elBadgeTemaAtual = document.getElementById('badge-tema-atual');
+const elSubmenuTemas = document.getElementById('submenu-temas');
+const elOpcoesTema = document.querySelectorAll('.submenu-tema-opcao');
 const elMenuConfiguracoes = document.getElementById('menu-configuracoes');
 const elMenuSairZerar = document.getElementById('menu-sair-zerar');
 
@@ -97,6 +106,20 @@ const elBtnSortear = document.getElementById('btn-sortear');
 const canvasSorteio = document.getElementById('canvas-globo-sorteio');
 const ctxSorteio = canvasSorteio.getContext('2d');
 
+// Palco do Tema "Amigo da Onça" (Tela 3 alternativa)
+const elPalcoAmigoOnca = document.getElementById('palco-amigo-onca');
+const elOncaViajante = document.getElementById('onca-viajante');
+const elVideoOncaSorteio = document.getElementById('video-onca-sorteio');
+const elOncaAcoesCentro = document.getElementById('onca-acoes-centro');
+const elBtnSortearOnca = document.getElementById('btn-sortear-onca');
+const elOncaStatusFim = document.getElementById('onca-status-fim');
+const elOncaNomeBar = document.getElementById('onca-nome-bar');
+const elOncaOrdemSorteado = document.getElementById('onca-ordem-sorteado');
+const elOncaNomeSorteado = document.getElementById('onca-nome-sorteado');
+const elOncaTimerGrupo = document.getElementById('onca-timer-grupo');
+const elBtnAcelerarOnca = document.getElementById('btn-acelerar-onca');
+const elOncaTimerPill = document.getElementById('onca-timer-pill');
+
 // Relógio de 18 segundos (ou tempo configurado)
 const elCamadaRelogio = document.getElementById('camada-relogio');
 const elRelogioAnel = document.getElementById('relogio-anel');
@@ -114,6 +137,8 @@ const elUlInscritos = document.getElementById('ul-inscritos');
 const elBtnVoltarConfig = document.getElementById('btn-voltar-config');
 const elSliderDuracaoSorteio = document.getElementById('slider-duracao-sorteio');
 const elValorSliderSorteio = document.getElementById('valor-slider-sorteio');
+const elSliderAndarOnca = document.getElementById('slider-andar-onca');
+const elValorSliderAndarOnca = document.getElementById('valor-slider-andar-onca');
 const elSliderCronometroMin = document.getElementById('slider-cronometro-min');
 const elSliderCronometroSeg = document.getElementById('slider-cronometro-seg');
 const elLabelCronometroMin = document.getElementById('label-cronometro-min');
@@ -139,6 +164,8 @@ const estado = {
   relogioAtivo: false,     // Trava enquanto o cronômetro de 18s está rodando
   relogioPausado: false,   // Indica se o cronômetro está pausado manualmente
   ordenando: false,        // Trava breve durante a animação de ordenação A-Z
+  temaAtual: 'padrao',     // 'padrao' | 'onca' (Amigo da Onça)
+  oncaAnimando: false,     // Trava enquanto a onça está cruzando a tela
 };
 
 // ============================================================================
@@ -165,6 +192,21 @@ function mostrarTela(nomeTela) {
   if (nomeTela === 'sorteio') elTelaSorteio.classList.add('ativa');
   if (nomeTela === 'inscritos') elTelaInscritos.classList.add('ativa');
   if (nomeTela === 'configuracoes') elTelaConfiguracoes.classList.add('ativa');
+
+  // Garante que a Tela 1 (entrada) permaneça sempre com o tema escuro original
+  const naEntrada = nomeTela === 'entrada';
+  document.body.classList.toggle('na-tela-entrada', naEntrada);
+  document.documentElement.classList.toggle(
+    'tema-onca-ativo',
+    estado.temaAtual === 'onca' && !naEntrada
+  );
+
+  if (nomeTela === 'sorteio' && estado.temaAtual === 'onca') {
+    elVideoOncaSorteio.play().catch(() => {});
+    atualizarControlesOnca();
+  } else {
+    interromperAnimacaoOnca();
+  }
 
   fecharMenuLateral();
 }
@@ -235,6 +277,7 @@ function sairEZerarTudo() {
 
   globoSorteio.bolinhas = [];
   globoSorteio.velocidade = 0;
+  resetarPalcoOnca();
   renderizarHistoricoSorteados();
   atualizarControlesSorteio();
 
@@ -253,7 +296,72 @@ elMenuConfiguracoes.addEventListener('click', () => {
   mostrarTela('configuracoes');
 });
 
-// Nota: #menu-trocar-tema intencionalmente sem reação ainda.
+// ============================================================================
+// 4.5. SELETOR DE TEMA ("PADRÃO" vs "AMIGO DA ONÇA")
+// ============================================================================
+function aplicarTema(novoTema, salvar = true) {
+  const temaValido = novoTema === 'onca' ? 'onca' : 'padrao';
+  estado.temaAtual = temaValido;
+
+  const ehOnca = temaValido === 'onca';
+  document.body.classList.toggle('tema-onca', ehOnca);
+  document.documentElement.classList.toggle(
+    'tema-onca-ativo',
+    ehOnca && estado.telaAtual !== 'entrada'
+  );
+  elPalcoAmigoOnca.setAttribute('aria-hidden', String(!ehOnca));
+  elBadgeTemaAtual.textContent = ehOnca ? 'Onça' : 'Padrão';
+
+  elOpcoesTema.forEach((btn) => {
+    btn.classList.toggle('ativo', btn.dataset.tema === temaValido);
+  });
+
+  if (ehOnca) {
+    cancelarRelogioSeAtivo();
+    if (estado.telaAtual === 'sorteio') {
+      elVideoOncaSorteio.play().catch(() => {});
+    }
+  } else {
+    interromperAnimacaoOnca();
+  }
+
+  atualizarControlesSorteio();
+  atualizarControlesOnca();
+
+  if (salvar) {
+    try {
+      localStorage.setItem(CHAVE_STORAGE_TEMA, temaValido);
+    } catch {
+      // Ignora em modo privado
+    }
+  }
+}
+
+function carregarTemaSalvo() {
+  try {
+    const salvo = localStorage.getItem(CHAVE_STORAGE_TEMA);
+    if (salvo === 'onca' || salvo === 'padrao') {
+      aplicarTema(salvo, false);
+      return;
+    }
+  } catch {
+    // Mantém tema padrão
+  }
+  aplicarTema('padrao', false);
+}
+
+elMenuTrocarTema.addEventListener('click', () => {
+  const aberto = elSubmenuTemas.classList.toggle('aberto');
+  elMenuTrocarTema.setAttribute('aria-expanded', String(aberto));
+  elSubmenuTemas.setAttribute('aria-hidden', String(!aberto));
+});
+
+elOpcoesTema.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    aplicarTema(btn.dataset.tema, true);
+    fecharMenuLateral();
+  });
+});
 
 // ============================================================================
 // 5. TELA 1 — TOPO DO GLOBO DE HASTES GIRANDO NA ENTRADA
@@ -1500,14 +1608,20 @@ function prepararNovoSorteio() {
   elOrdemSorteadoVez.classList.remove('sumindo');
 
   criarBolinhasFidedignas(estado.disponiveis);
+  resetarPalcoOnca();
   renderizarHistoricoSorteados();
   atualizarControlesSorteio();
 }
 
 function atualizarControlesSorteio() {
   const restantes = estado.disponiveis.length;
-  elIndicadorRestantes.textContent =
-    restantes === 1 ? '1 bolinha no globo' : `${restantes} bolinhas no globo`;
+  if (estado.temaAtual === 'onca') {
+    elIndicadorRestantes.textContent =
+      restantes === 1 ? '1 participante restante' : `${restantes} participantes restantes`;
+  } else {
+    elIndicadorRestantes.textContent =
+      restantes === 1 ? '1 bolinha no globo' : `${restantes} bolinhas no globo`;
+  }
 
   elBtnCronometro.disabled = estado.girando || estado.relogioAtivo;
 
@@ -1643,6 +1757,175 @@ function finalizarGiroERevelar() {
 }
 
 elBtnSortear.addEventListener('click', iniciarGiroSorteio);
+
+// ============================================================================
+// 7.5. SORTEIO DO TEMA "AMIGO DA ONÇA" (TRAVESSIA LINEAR + CRONÔMETRO + CORRIDA)
+// ----------------------------------------------------------------------------
+// Controlado por requestAnimationFrame para permitir:
+// 1. Travessia linear suave (patas entrando do topo -> 1x no centro -> 1.94x atrás do nome)
+// 2. Cronômetro ao vivo ao lado do contador de restantes
+// 3. Botão "X" que acelera o restante do percurso para <= 1 segundo (a onça corre!)
+// ============================================================================
+const oncaAnim = {
+  ativo: false,
+  acelerando: false,
+  progresso: 0,           // 0.0 (topo fora da tela) até 1.0 (sumiu atrás do nome)
+  velocidadePorMs: 0,     // Avanço de progresso por milissegundo
+  ultimoFrame: 0,
+};
+
+function formatarTimerOnca(segundosRestantes) {
+  const s = Math.max(0, Math.ceil(segundosRestantes));
+  const mins = Math.floor(s / 60);
+  const segs = s % 60;
+  return `${String(mins).padStart(2, '0')}:${String(segs).padStart(2, '0')}`;
+}
+
+function aplicarPosicaoOnca(p) {
+  const topVh = p * 100;
+  const translateYPct = p <= 0.5 ? -100 + p * 100 : -50 + (p - 0.5) * 140;
+  const escala = 0.06 + p * 1.88; // 0.06 -> 1.00 (50%) -> 1.94 (100%)
+  elOncaViajante.style.top = `${topVh.toFixed(3)}vh`;
+  elOncaViajante.style.transform = `translate(-50%, ${translateYPct.toFixed(3)}%) scale(${escala.toFixed(4)})`;
+}
+
+function interromperAnimacaoOnca() {
+  oncaAnim.ativo = false;
+  oncaAnim.acelerando = false;
+  oncaAnim.progresso = 0;
+  estado.oncaAnimando = false;
+
+  elVideoOncaSorteio.playbackRate = CONFIG.VELOCIDADE_VIDEO_ONCA;
+  elOncaViajante.classList.remove('atravessando');
+  aplicarPosicaoOnca(0);
+
+  elOncaTimerGrupo.classList.remove('visivel');
+  elOncaTimerGrupo.setAttribute('aria-hidden', 'true');
+  elOncaTimerPill.classList.remove('acelerando');
+  elBtnAcelerarOnca.disabled = false;
+
+  elOncaAcoesCentro.classList.remove('oculto');
+}
+
+function resetarPalcoOnca() {
+  interromperAnimacaoOnca();
+  elOncaNomeBar.classList.remove('visivel');
+  elOncaNomeSorteado.textContent = '';
+  elOncaOrdemSorteado.textContent = '';
+  atualizarControlesOnca();
+}
+
+function atualizarControlesOnca() {
+  const restantes = estado.disponiveis.length;
+  if (estado.oncaAnimando) {
+    elBtnSortearOnca.disabled = true;
+    return;
+  }
+  if (restantes === 0) {
+    elBtnSortearOnca.disabled = true;
+    elOncaStatusFim.textContent = 'Todos os participantes foram sorteados';
+  } else {
+    elBtnSortearOnca.disabled = false;
+    elOncaStatusFim.textContent = '';
+  }
+}
+
+/** Acelera o percurso restante da onça para terminar em até 1 segundo ("passa a correr") */
+function acelerarCorridaOnca() {
+  if (!oncaAnim.ativo || oncaAnim.acelerando) return;
+
+  oncaAnim.acelerando = true;
+  elBtnAcelerarOnca.disabled = true;
+  elOncaTimerPill.classList.add('acelerando');
+
+  const restante = Math.max(0.01, 1 - oncaAnim.progresso);
+  // Cumpre o percurso restante em até 1 segundo (entre 280ms e 920ms conforme o quanto falta)
+  const duracaoCorridaMs = Math.min(920, Math.max(280, restante * 950));
+  oncaAnim.velocidadePorMs = restante / duracaoCorridaMs;
+
+  // Acelera também o vídeo para dar a sensação real de que a onça passou a correr!
+  elVideoOncaSorteio.playbackRate = 3.4;
+}
+
+/** Chamado a cada frame pelo loopPrincipal enquanto a onça está cruzando a tela */
+function atualizarAnimacaoOnca(agora) {
+  if (!oncaAnim.ativo) return;
+
+  const dt = Math.min(agora - oncaAnim.ultimoFrame, 100);
+  oncaAnim.ultimoFrame = agora;
+
+  oncaAnim.progresso = Math.min(1, oncaAnim.progresso + dt * oncaAnim.velocidadePorMs);
+  aplicarPosicaoOnca(oncaAnim.progresso);
+
+  // Atualiza o cronômetro com o tempo restante real
+  const restanteProgresso = Math.max(0, 1 - oncaAnim.progresso);
+  const msRestantes = oncaAnim.velocidadePorMs > 0 ? restanteProgresso / oncaAnim.velocidadePorMs : 0;
+  elOncaTimerPill.textContent = formatarTimerOnca(msRestantes / 1000);
+
+  if (oncaAnim.progresso >= 1) {
+    interromperAnimacaoOnca();
+    atualizarControlesOnca();
+  }
+}
+
+function iniciarSorteioOnca() {
+  if (estado.oncaAnimando || estado.disponiveis.length === 0) return;
+
+  estado.oncaAnimando = true;
+
+  // Retira 1 participante sem repetição (também remove 1 bolinha para manter sincronia)
+  const nomeSorteado = estado.disponiveis.pop();
+  if (globoSorteio.bolinhas.length > 0) {
+    globoSorteio.bolinhas.pop();
+  }
+
+  estado.contadorOrdem += 1;
+  const registro = { ordem: estado.contadorOrdem, nome: nomeSorteado };
+  estado.sorteadoDaVez = registro;
+  estado.historicoSorteados.push(registro);
+  renderizarHistoricoSorteados();
+  atualizarControlesSorteio();
+
+  // 1. Esconde o botão SORTEAR
+  elOncaAcoesCentro.classList.add('oculto');
+  elBtnSortearOnca.disabled = true;
+
+  // 2. Faz o nome sorteado surgir na base da tela (por cima da onça)
+  elOncaNomeBar.classList.remove('visivel');
+  void elOncaNomeBar.offsetWidth;
+  elOncaOrdemSorteado.textContent = `${estado.contadorOrdem}º SORTEADO`;
+  elOncaNomeSorteado.textContent = nomeSorteado;
+  elOncaNomeBar.classList.add('visivel');
+
+  // 3. Configura a travessia linear com o tempo salvo em "Duração de andar da onça"
+  const duracaoMs = Math.max(3000, CONFIG.DURACAO_ANDAR_ONCA_SEG * 1000);
+  oncaAnim.ativo = true;
+  oncaAnim.acelerando = false;
+  oncaAnim.progresso = 0;
+  oncaAnim.velocidadePorMs = 1 / duracaoMs;
+  oncaAnim.ultimoFrame = performance.now();
+
+  elVideoOncaSorteio.playbackRate = CONFIG.VELOCIDADE_VIDEO_ONCA;
+  elVideoOncaSorteio.play().catch(() => {});
+
+  aplicarPosicaoOnca(0);
+  elOncaViajante.classList.add('atravessando');
+
+  // 4. Mostra o cronômetro e o botão X ao lado do contador de restantes
+  elOncaTimerPill.textContent = formatarTimerOnca(CONFIG.DURACAO_ANDAR_ONCA_SEG);
+  elOncaTimerPill.classList.remove('acelerando');
+  elBtnAcelerarOnca.disabled = false;
+  elOncaTimerGrupo.classList.add('visivel');
+  elOncaTimerGrupo.setAttribute('aria-hidden', 'false');
+}
+
+elVideoOncaSorteio.addEventListener('ended', () => {
+  elVideoOncaSorteio.currentTime = 0;
+  elVideoOncaSorteio.play().catch(() => {});
+});
+
+elBtnSortearOnca.addEventListener('click', iniciarSorteioOnca);
+elBtnAcelerarOnca.addEventListener('click', acelerarCorridaOnca);
 
 // ============================================================================
 // 8. CRONÔMETRO TEMPORIZADOR DE 18 SEGUNDOS (COM PAUSA E CANCELAR TEMPORÁRIOS)
@@ -1809,9 +2092,10 @@ function atualizarTooltipCronometro() {
   elBtnCronometro.setAttribute('aria-label', `Ativar temporizador de ${resumo}`);
 }
 
-/** Atualiza os textos dos sliders de configuração respeitando 1s até 10m */
+/** Atualiza os textos dos sliders de configuração respeitando todos os limites */
 function atualizarPreviaSlidersConfig(marcarPendente = true) {
   const duracaoSeg = Number(elSliderDuracaoSorteio.value);
+  const duracaoOncaSeg = Number(elSliderAndarOnca.value);
   let min = Number(elSliderCronometroMin.value);
   let seg = Number(elSliderCronometroSeg.value);
 
@@ -1832,6 +2116,10 @@ function atualizarPreviaSlidersConfig(marcarPendente = true) {
       ? '0s (instantâneo)'
       : `${duracaoSeg} ${duracaoSeg === 1 ? 'segundo' : 'segundos'}`;
 
+  const oncaMin = Math.floor(duracaoOncaSeg / 60);
+  const oncaSeg = duracaoOncaSeg % 60;
+  elValorSliderAndarOnca.textContent = formatarResumoCronometro(oncaMin, oncaSeg);
+
   elLabelCronometroMin.textContent = `${min} min`;
   elLabelCronometroSeg.textContent = `${seg} s`;
   elValorSliderCronometro.textContent = formatarResumoCronometro(min, seg);
@@ -1849,6 +2137,7 @@ function carregarSlidersDeConfiguracoes() {
   const segs = CONFIG.TEMPO_RELOGIO_SEG % 60;
 
   elSliderDuracaoSorteio.value = String(duracaoSeg);
+  elSliderAndarOnca.value = String(CONFIG.DURACAO_ANDAR_ONCA_SEG);
   elSliderCronometroMin.value = String(mins);
   elSliderCronometroSeg.value = String(segs);
 
@@ -1860,6 +2149,7 @@ function carregarSlidersDeConfiguracoes() {
 /** Aplica e persiste as configurações apenas quando o usuário clicar em Salvar */
 function salvarConfiguracoes() {
   const duracaoSeg = Math.min(30, Math.max(0, Number(elSliderDuracaoSorteio.value)));
+  const duracaoOncaSeg = Math.min(120, Math.max(3, Number(elSliderAndarOnca.value)));
   let min = Math.min(10, Math.max(0, Number(elSliderCronometroMin.value)));
   let seg = Math.min(59, Math.max(0, Number(elSliderCronometroSeg.value)));
 
@@ -1870,6 +2160,7 @@ function salvarConfiguracoes() {
 
   CONFIG.DURACAO_GIRO_MS = duracaoSeg * 1000;
   CONFIG.TEMPO_RELOGIO_SEG = totalSegCronometro;
+  CONFIG.DURACAO_ANDAR_ONCA_SEG = duracaoOncaSeg;
 
   try {
     localStorage.setItem(
@@ -1877,6 +2168,7 @@ function salvarConfiguracoes() {
       JSON.stringify({
         duracaoGiroSeg: duracaoSeg,
         tempoRelogioSeg: totalSegCronometro,
+        duracaoAndarOncaSeg: duracaoOncaSeg,
       })
     );
   } catch {
@@ -1888,15 +2180,18 @@ function salvarConfiguracoes() {
   elStatusConfig.classList.add('salvo');
 }
 
-/** Restaura os controles para os valores padrão (4s e 18s) aguardando salvar */
+/** Restaura os controles para os valores padrão aguardando clicar em Salvar */
 function restaurarPadraoConfiguracoes() {
   elSliderDuracaoSorteio.value = String(CONFIG_PADRAO.DURACAO_GIRO_SEG);
+  elSliderAndarOnca.value = String(CONFIG_PADRAO.DURACAO_ANDAR_ONCA_SEG);
   elSliderCronometroMin.value = String(Math.floor(CONFIG_PADRAO.TEMPO_RELOGIO_SEG / 60));
   elSliderCronometroSeg.value = String(CONFIG_PADRAO.TEMPO_RELOGIO_SEG % 60);
 
   atualizarPreviaSlidersConfig(false);
   elStatusConfig.textContent =
-    'Padrão restaurado nos controles (4s e 18s). Clique em "Salvar mudanças" para confirmar.';
+    estado.temaAtual === 'onca'
+      ? `Padrão restaurado nos controles (${CONFIG_PADRAO.DURACAO_ANDAR_ONCA_SEG}s). Clique em "Salvar mudanças" para confirmar.`
+      : 'Padrão restaurado nos controles (4s e 18s). Clique em "Salvar mudanças" para confirmar.';
   elStatusConfig.classList.remove('salvo');
 }
 
@@ -1912,12 +2207,16 @@ function carregarConfiguracoesSalvas() {
     if (typeof dados.tempoRelogioSeg === 'number' && dados.tempoRelogioSeg >= 1 && dados.tempoRelogioSeg <= 600) {
       CONFIG.TEMPO_RELOGIO_SEG = Math.round(dados.tempoRelogioSeg);
     }
+    if (typeof dados.duracaoAndarOncaSeg === 'number' && dados.duracaoAndarOncaSeg >= 3 && dados.duracaoAndarOncaSeg <= 120) {
+      CONFIG.DURACAO_ANDAR_ONCA_SEG = Math.round(dados.duracaoAndarOncaSeg);
+    }
   } catch {
     // Mantém os padrões caso não haja dados válidos
   }
 }
 
 elSliderDuracaoSorteio.addEventListener('input', () => atualizarPreviaSlidersConfig(true));
+elSliderAndarOnca.addEventListener('input', () => atualizarPreviaSlidersConfig(true));
 elSliderCronometroMin.addEventListener('input', () => atualizarPreviaSlidersConfig(true));
 elSliderCronometroSeg.addEventListener('input', () => atualizarPreviaSlidersConfig(true));
 elBtnSalvarConfig.addEventListener('click', salvarConfiguracoes);
@@ -1986,13 +2285,18 @@ function loopPrincipal(agora) {
   if (estado.telaAtual === 'entrada') {
     desenharGloboEntrada();
   } else if (estado.telaAtual === 'sorteio') {
-    desenharGloboSorteio(agora);
+    if (estado.temaAtual === 'onca') {
+      atualizarAnimacaoOnca(agora);
+    } else {
+      desenharGloboSorteio(agora);
+    }
   }
   requestAnimationFrame(loopPrincipal);
 }
 
 function inicializarApp() {
   carregarConfiguracoesSalvas();
+  carregarTemaSalvo();
   atualizarTooltipCronometro();
 
   configurarCanvasHiDPI(canvasEntrada, ctxEntrada, 620, 290);

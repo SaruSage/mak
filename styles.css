@@ -12,6 +12,7 @@
      1. CORES — FUNDO E EFEITO "LANTERNA DE LAVA" (AZUL ESCURO)
      -------------------------------------------------------------------------- */
   --cor-fundo-base: #0d121a;            /* Cor escura sólida por trás de tudo */
+  --cor-fundo-onca: #f4f2e6;            /* Cor creme exata do fundo do vídeo da onça */
   --cor-lava-1: #0f2952;                /* Tom de azul escuro da bolha de lava 1 */
   --cor-lava-2: #0a1d42;                /* Tom de azul profundo da bolha de lava 2 */
   --cor-lava-3: #163669;                /* Tom de azul marinho suave da bolha de lava 3 */
@@ -418,15 +419,63 @@ body {
   margin: 0.65rem 0;
 }
 
-/* Itens ainda sem reação (Trocar tema / Configurações) */
-.menu-item-futuro {
-  color: var(--cor-texto-secundario);
+/* Itens de tema expansível no menu lateral */
+.menu-item-tema {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
-.menu-item-futuro:hover {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.12);
+.badge-tema-atual {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(245, 200, 22, 0.16);
+  color: var(--cor-amarelo-ouro);
+  border: 1px solid rgba(245, 200, 22, 0.35);
+}
+
+.submenu-temas {
+  display: none;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.35rem 0 0.35rem 0.85rem;
+  margin-left: 0.45rem;
+  border-left: 1.5px solid var(--cor-borda-sutil);
+}
+
+.submenu-temas.aberto {
+  display: flex;
+}
+
+.submenu-tema-opcao {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--cor-texto-secundario);
+  font-family: var(--fonte-principal);
+  font-size: 0.86rem;
+  font-weight: 500;
+  padding: 0.58rem 0.85rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color var(--transicao-padrao), color var(--transicao-padrao),
+    border-color var(--transicao-padrao);
+}
+
+.submenu-tema-opcao:hover {
+  background: rgba(255, 255, 255, 0.06);
   color: var(--cor-texto-principal);
+}
+
+.submenu-tema-opcao.ativo {
+  background: rgba(245, 200, 22, 0.14);
+  border-color: rgba(245, 200, 22, 0.45);
+  color: var(--cor-amarelo-ouro);
+  font-weight: 700;
 }
 
 /* Rodapé fixado ao fim da barra lateral esquerda (botão "Sair e zerar") */
@@ -1905,6 +1954,12 @@ body {
     padding: 0.32rem 0.9rem;
   }
 
+  .tela-sorteio .onca-timer-grupo {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: center;
+  }
+
   .btn-tela-cheia-texto {
     display: none; /* No celular estreito mostra apenas o ícone limpo */
   }
@@ -1990,4 +2045,555 @@ body {
     flex: 1;
     text-align: center;
   }
+}
+
+/* ============================================================================
+   TEMA "AMIGO DA ONÇA" — MINIMALISTA (#f9f9fa) + TRAVESSIA VERTICAL DA ONÇA
+   ----------------------------------------------------------------------------
+   Regra importante: a Tela 1 (entrada) permanece 100% intacta (escura/dourada).
+   O tema minimalista entra em ação a partir da Tela 2 (organização), Tela 3
+   (sorteio da onça), Tela 4 (inscritos) e Tela 5 (configurações).
+   ============================================================================ */
+.palco-amigo-onca,
+.config-bloco-onca {
+  display: none;
+}
+
+body.tema-onca .config-bloco-onca {
+  display: flex;
+}
+
+body.tema-onca #config-bloco-sorteio-padrao,
+body.tema-onca #config-divisor-padrao,
+body.tema-onca #config-bloco-cronometro-padrao {
+  display: none;
+}
+
+/* Quando está fora da Tela 1 com o tema Amigo da Onça ativo: fundo idêntico ao vídeo */
+html.tema-onca-ativo,
+body.tema-onca:not(.na-tela-entrada) {
+  background-color: var(--cor-fundo-onca);
+  color: #14181f;
+}
+
+body.tema-onca:not(.na-tela-entrada) .fundo-lava {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+/* Menu lateral esquerdo adaptado à estética minimalista "Amigo da Onça" */
+body.tema-onca:not(.na-tela-entrada) .menu-overlay {
+  background: rgba(20, 24, 31, 0.38);
+}
+
+body.tema-onca:not(.na-tela-entrada) .menu-lateral {
+  background: var(--cor-fundo-onca);
+  border-right: 1.5px solid rgba(20, 24, 31, 0.14);
+  box-shadow: 16px 0 38px rgba(20, 24, 31, 0.14);
+}
+
+body.tema-onca:not(.na-tela-entrada) .menu-cabecalho,
+body.tema-onca:not(.na-tela-entrada) .menu-rodape {
+  border-color: rgba(20, 24, 31, 0.14);
+}
+
+body.tema-onca:not(.na-tela-entrada) .btn-icone {
+  color: #475569;
+}
+
+body.tema-onca:not(.na-tela-entrada) .btn-icone:hover {
+  background: rgba(20, 24, 31, 0.08);
+  color: #14181f;
+}
+
+body.tema-onca:not(.na-tela-entrada) .menu-item {
+  color: #14181f;
+}
+
+body.tema-onca:not(.na-tela-entrada) .menu-item:hover {
+  background: rgba(20, 24, 31, 0.07);
+  border-color: rgba(20, 24, 31, 0.16);
+  color: #14181f;
+}
+
+body.tema-onca:not(.na-tela-entrada) .menu-divisor {
+  border-top-color: rgba(20, 24, 31, 0.14);
+}
+
+body.tema-onca:not(.na-tela-entrada) .badge-tema-atual {
+  background: #14181f;
+  color: var(--cor-fundo-onca);
+  border-color: #14181f;
+}
+
+body.tema-onca:not(.na-tela-entrada) .submenu-temas {
+  border-left-color: rgba(20, 24, 31, 0.18);
+}
+
+body.tema-onca:not(.na-tela-entrada) .submenu-tema-opcao {
+  color: #475569;
+}
+
+body.tema-onca:not(.na-tela-entrada) .submenu-tema-opcao:hover {
+  background: rgba(20, 24, 31, 0.06);
+  color: #14181f;
+}
+
+body.tema-onca:not(.na-tela-entrada) .submenu-tema-opcao.ativo {
+  background: rgba(20, 24, 31, 0.1);
+  border-color: rgba(20, 24, 31, 0.25);
+  color: #14181f;
+}
+
+body.tema-onca:not(.na-tela-entrada) .menu-item-perigo {
+  color: #b91c1c;
+  background: rgba(185, 28, 28, 0.07);
+  border-color: rgba(185, 28, 28, 0.28);
+}
+
+body.tema-onca:not(.na-tela-entrada) .menu-item-perigo:hover {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+/* Cabeçalho, logotipo e botões no tema minimalista claro */
+body.tema-onca:not(.na-tela-entrada) .logo-leve,
+body.tema-onca:not(.na-tela-entrada) .logo-forte {
+  color: #14181f;
+}
+
+body.tema-onca:not(.na-tela-entrada) .btn-tres-pontos span {
+  background: #14181f;
+}
+
+body.tema-onca:not(.na-tela-entrada) .btn-tres-pontos:hover {
+  background: rgba(20, 24, 31, 0.07);
+}
+
+body.tema-onca:not(.na-tela-entrada) .btn-pontos-amarelo span {
+  background: #b46506;
+}
+
+body.tema-onca:not(.na-tela-entrada) .indicador-restantes {
+  color: #475569;
+  background: rgba(20, 24, 31, 0.05);
+  border-color: rgba(20, 24, 31, 0.14);
+}
+
+body.tema-onca:not(.na-tela-entrada) .btn-tela-cheia {
+  color: #14181f;
+  border-color: rgba(20, 24, 31, 0.24);
+  background: rgba(20, 24, 31, 0.05);
+}
+
+body.tema-onca:not(.na-tela-entrada) .btn-voltar-inscritos {
+  color: #14181f;
+  border-color: rgba(20, 24, 31, 0.35);
+}
+
+/* Tela 2 (Organização), Tela 4 (Inscritos) e Tela 5 (Configurações) minimalistas */
+body.tema-onca .card-organizar,
+body.tema-onca .card-sorteaveis,
+body.tema-onca .card-inscritos,
+body.tema-onca .card-config {
+  background: #ffffff;
+  border: 1.5px solid rgba(20, 24, 31, 0.14);
+  color: #14181f;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+  backdrop-filter: none;
+}
+
+body.tema-onca .titulo-organizar,
+body.tema-onca .rotulo-nome,
+body.tema-onca .texto-qrcode,
+body.tema-onca .config-label,
+body.tema-onca .slider-sublabel strong,
+body.tema-onca .guia-dispositivo h4,
+body.tema-onca .guia-dispositivo strong {
+  color: #14181f;
+}
+
+body.tema-onca .titulo-sorteaveis,
+body.tema-onca .card-inscritos h2,
+body.tema-onca .config-cabecalho h2,
+body.tema-onca .card-guia-telacheia h3 {
+  color: #14181f;
+  font-weight: 700;
+}
+
+body.tema-onca .linha-sutil {
+  background: rgba(20, 24, 31, 0.12);
+}
+
+body.tema-onca .linha-amarela {
+  background: #14181f;
+  height: 1.5px;
+  opacity: 0.18;
+}
+
+body.tema-onca .input-nome {
+  background: var(--cor-fundo-onca);
+  border-color: rgba(20, 24, 31, 0.28);
+  color: #14181f;
+}
+
+body.tema-onca .input-nome:focus {
+  border-color: #14181f;
+  box-shadow: 0 0 0 3px rgba(20, 24, 31, 0.1);
+}
+
+body.tema-onca .input-nome::placeholder,
+body.tema-onca .qrcode-dica,
+body.tema-onca .estado-vazio-lista,
+body.tema-onca .subtitulo-inscritos,
+body.tema-onca .config-subtitulo,
+body.tema-onca .config-descricao,
+body.tema-onca .slider-sublabel,
+body.tema-onca .slider-extremo,
+body.tema-onca .guia-dispositivo p {
+  color: #64748b;
+}
+
+body.tema-onca .aviso-cadastro {
+  color: #b45309;
+}
+
+body.tema-onca .qrcode-box {
+  border: 1px solid rgba(20, 24, 31, 0.1);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+}
+
+body.tema-onca .badge-qtd,
+body.tema-onca .config-badge-valor {
+  color: #14181f;
+  background: rgba(20, 24, 31, 0.06);
+  border-color: rgba(20, 24, 31, 0.18);
+}
+
+body.tema-onca .item-sorteavel,
+body.tema-onca .ul-inscritos li,
+body.tema-onca .guia-dispositivo {
+  background: var(--cor-fundo-onca);
+  border: 1.5px solid rgba(20, 24, 31, 0.16);
+  color: #14181f;
+}
+
+body.tema-onca .item-sorteavel:hover {
+  border-color: #14181f;
+  background: #ffffff;
+}
+
+body.tema-onca .btn-remover-item {
+  color: #64748b;
+}
+
+body.tema-onca .btn-remover-item:hover {
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.1);
+}
+
+body.tema-onca .btn-iniciar-onda {
+  border-color: #14181f;
+  background: #14181f;
+  color: var(--cor-fundo-onca);
+}
+
+body.tema-onca .btn-iniciar-onda .onda-sonora i {
+  background: var(--cor-fundo-onca);
+}
+
+body.tema-onca .btn-iniciar-onda.ativo:hover {
+  background: #272e3a;
+  box-shadow: 0 8px 22px rgba(20, 24, 31, 0.22);
+}
+
+body.tema-onca .dropdown-lista {
+  background: #ffffff;
+  border-color: rgba(20, 24, 31, 0.18);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+}
+
+body.tema-onca .dropdown-item {
+  color: #14181f;
+}
+
+body.tema-onca .dropdown-item:hover {
+  background: rgba(20, 24, 31, 0.06);
+  color: #14181f;
+}
+
+body.tema-onca .lista-sorteaveis::-webkit-scrollbar-thumb {
+  background: rgba(20, 24, 31, 0.35);
+}
+
+body.tema-onca .slider-custom {
+  background: rgba(20, 24, 31, 0.14);
+}
+
+body.tema-onca .slider-custom::-webkit-slider-thumb {
+  background: #14181f;
+  border-color: #ffffff;
+  box-shadow: 0 2px 8px rgba(20, 24, 31, 0.3);
+}
+
+body.tema-onca .btn-config-padrao {
+  color: #14181f;
+  border-color: rgba(20, 24, 31, 0.28);
+}
+
+body.tema-onca .btn-config-salvar {
+  background: #14181f;
+  box-shadow: 0 10px 24px rgba(20, 24, 31, 0.2);
+}
+
+body.tema-onca .status-config {
+  color: #b45309;
+}
+
+body.tema-onca .status-config.salvo {
+  color: #059669;
+}
+
+/* --- TELA 3 NO TEMA "AMIGO DA ONÇA": PALCO DA ONÇA EM TRAVESSIA VERTICAL --- */
+body.tema-onca .tela-sorteio .sorteio-grid,
+body.tema-onca .tela-sorteio .btn-cronometro,
+body.tema-onca .tela-sorteio .controles-cronometro {
+  display: none !important;
+}
+
+body.tema-onca .tela-sorteio .topo-app {
+  position: relative;
+  z-index: 12;
+}
+
+body.tema-onca .palco-amigo-onca {
+  display: flex;
+  flex: 1;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+/* Grupo do cronômetro da onça + botão X (exibido ao lado do contador apenas enquanto ela anda) */
+.onca-timer-grupo {
+  display: none;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+body.tema-onca .onca-timer-grupo.visivel {
+  display: inline-flex;
+}
+
+.btn-acelerar-onca {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(20, 24, 31, 0.3);
+  background: rgba(20, 24, 31, 0.06);
+  color: #14181f;
+  font-size: 1.15rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.btn-acelerar-onca:hover {
+  background: #14181f;
+  border-color: #14181f;
+  color: var(--cor-fundo-onca);
+}
+
+.onca-timer-pill {
+  font-family: var(--fonte-destaque);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #14181f;
+  background: rgba(20, 24, 31, 0.08);
+  border: 1.5px solid rgba(20, 24, 31, 0.22);
+  padding: 0.3rem 0.78rem;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.onca-timer-pill.acelerando {
+  background: #14181f;
+  color: var(--cor-fundo-onca);
+  border-color: #14181f;
+}
+
+/* Vídeo da onça controlado via requestAnimationFrame (permite acelerar para <= 1s ao clicar em X):
+   começa bem pequena fora do topo (patas entrando primeiro), cresce linearmente
+   até 1x no centro e continua descendo e crescendo até sumir atrás do nome na base. */
+.onca-viajante {
+  position: fixed;
+  left: 50%;
+  top: 0;
+  width: min(805px, 92vw);
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: center bottom;
+  transform: translate(-50%, -100%) scale(0.06);
+  will-change: top, transform;
+}
+
+.onca-viajante.atravessando {
+  opacity: 1;
+}
+
+.video-onca-sorteio {
+  width: 100%;
+  height: auto;
+  display: block;
+  border: none;
+  outline: none;
+  background: transparent;
+  -webkit-mask-image:
+    linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, black 7%, black 93%, transparent 100%);
+  -webkit-mask-composite: destination-in;
+  mask-image:
+    linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, black 7%, black 93%, transparent 100%);
+  mask-composite: intersect;
+}
+
+/* Botão SORTEAR estilizado em imagem (preto -> invertido no hover em 1/3 de segundo) */
+.onca-acoes-centro {
+  position: relative;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.onca-acoes-centro.oculto {
+  opacity: 0;
+  transform: scale(0.92);
+  pointer-events: none;
+}
+
+.btn-sortear-onca {
+  position: relative;
+  width: min(370px, 82vw);
+  aspect-ratio: 2 / 1;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: block;
+  transition: opacity 0.35s ease;
+}
+
+/* No hover: ZERO alteração de tamanho ou posição — apenas transição suave de cor (1s) */
+.btn-sortear-onca:hover:not(:disabled),
+.btn-sortear-onca:active:not(:disabled) {
+  transform: none;
+}
+
+.btn-sortear-onca:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+/* Troca suave de 1 segundo (1s) apenas na cor entre a placa preta e a versão invertida */
+.img-sortear-onca {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 1s ease;
+}
+
+.img-sortear-preto {
+  opacity: 1;
+}
+
+/*
+  A imagem invertida tem desenho ~20% maior dentro do PNG 2000x1000 (1876x740 vs 1552x616).
+  scale(0.83) fixo iguala o tamanho exato das duas placas para que o hover mude APENAS a cor!
+*/
+.img-sortear-claro {
+  opacity: 0;
+  transform: scale(0.83);
+}
+
+.btn-sortear-onca:hover:not(:disabled) .img-sortear-preto {
+  opacity: 0;
+}
+
+.btn-sortear-onca:hover:not(:disabled) .img-sortear-claro {
+  opacity: 1;
+}
+
+.onca-status-fim {
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748b;
+  min-height: 1.25rem;
+}
+
+/* Barra fixa na base da tela onde o nome sorteado surge (z-index 6: acima da onça!) */
+.onca-nome-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 6;
+  padding: 3rem 1.5rem calc(1.75rem + env(safe-area-inset-bottom));
+  background: linear-gradient(
+    to top,
+    var(--cor-fundo-onca) 72%,
+    transparent 100%
+  );
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 0.65s ease, transform 0.65s ease;
+}
+
+.onca-nome-bar.visivel {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.onca-ordem-sorteado {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #64748b;
+  text-transform: uppercase;
+  margin-bottom: 0.25rem;
+}
+
+.onca-nome-sorteado {
+  font-family: var(--fonte-destaque);
+  font-size: clamp(2.2rem, 5.5vw, 4.2rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #14181f;
+  line-height: 1.08;
+  word-break: break-word;
+  max-width: 92vw;
 }

@@ -32,8 +32,8 @@
   -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 
-  <!-- Folha de estilos principal (parâmetro ?v=2 evita cache antigo no GitHub Pages) -->
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <!-- Folha de estilos principal (parâmetro ?v=7 evita cache antigo no GitHub Pages) -->
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
 
@@ -78,10 +78,26 @@
 
       <hr class="menu-divisor" />
 
-      <!-- "Trocar tema" ainda sem reação; "Configurações" abre a Tela de Configurações -->
-      <button type="button" class="menu-item menu-item-futuro" id="menu-trocar-tema">
-        Trocar tema
+      <!-- Seletor de Tema expansível (Padrão Bingo MAK / Amigo da Onça) -->
+      <button
+        type="button"
+        class="menu-item menu-item-tema"
+        id="menu-trocar-tema"
+        aria-expanded="false"
+      >
+        <span>Trocar tema</span>
+        <span id="badge-tema-atual" class="badge-tema-atual">Padrão</span>
       </button>
+
+      <div id="submenu-temas" class="submenu-temas" aria-hidden="true">
+        <button type="button" class="submenu-tema-opcao ativo" data-tema="padrao">
+          Padrão (Globo)
+        </button>
+        <button type="button" class="submenu-tema-opcao" data-tema="onca">
+          Amigo da Onça
+        </button>
+      </div>
+
       <button type="button" class="menu-item" id="menu-configuracoes">
         Configurações
       </button>
@@ -333,8 +349,22 @@
         </div>
       </div>
 
-      <!-- Indicador discreto de quantas bolinhas restam no globo + Botão Tela Cheia mobile -->
+      <!-- Indicador de restantes + Cronômetro da onça (com botão X) + Tela Cheia mobile -->
       <div class="topo-direita">
+        <!-- Controles do cronômetro da onça (aparecem somente enquanto ela cruza a tela) -->
+        <div id="onca-timer-grupo" class="onca-timer-grupo" aria-hidden="true">
+          <button
+            type="button"
+            id="btn-acelerar-onca"
+            class="btn-acelerar-onca"
+            aria-label="Encerrar tempo e acelerar a onça"
+            title="Encerrar tempo (acelerar onça)"
+          >
+            &times;
+          </button>
+          <span id="onca-timer-pill" class="onca-timer-pill" aria-live="off">00:30</span>
+        </div>
+
         <span id="indicador-restantes" class="indicador-restantes">0 no globo</span>
         <button
           type="button"
@@ -427,6 +457,58 @@
         </button>
       </div>
     </div>
+
+    <!--
+      ========================================================================
+      PALCO DO TEMA "AMIGO DA ONÇA" (EXIBIDO NA TELA 3 QUANDO O TEMA ESTÁ ATIVO)
+      - Botão SORTEAR centralizado que desaparece ao ser clicado.
+      - Vídeo da onça em loop infinito que surge no topo em 1/4 do tamanho,
+        cresce linearmente até 1x no centro da tela e continua descendo e
+        crescendo até sumir atrás do nome sorteado na base da tela.
+      ========================================================================
+    -->
+    <div id="palco-amigo-onca" class="palco-amigo-onca" aria-hidden="true">
+      <div id="onca-viajante" class="onca-viajante">
+        <video
+          id="video-onca-sorteio"
+          class="video-onca-sorteio"
+          src="assets/onca.mp4"
+          loop
+          muted
+          playsinline
+          preload="auto"
+        ></video>
+      </div>
+
+      <div id="onca-acoes-centro" class="onca-acoes-centro">
+        <button
+          type="button"
+          id="btn-sortear-onca"
+          class="btn-sortear-onca"
+          aria-label="Sortear participante"
+        >
+          <img
+            src="assets/btn-sortear-onca-preto.png"
+            alt="Sortear"
+            class="img-sortear-onca img-sortear-preto"
+            draggable="false"
+          />
+          <img
+            src="assets/btn-sortear-onca-claro.png"
+            alt=""
+            aria-hidden="true"
+            class="img-sortear-onca img-sortear-claro"
+            draggable="false"
+          />
+        </button>
+        <span id="onca-status-fim" class="onca-status-fim" aria-live="polite"></span>
+      </div>
+
+      <div id="onca-nome-bar" class="onca-nome-bar" aria-live="assertive">
+        <span id="onca-ordem-sorteado" class="onca-ordem-sorteado"></span>
+        <div id="onca-nome-sorteado" class="onca-nome-sorteado"></div>
+      </div>
+    </div>
   </section>
 
   <!-- ========================================================================
@@ -494,8 +576,8 @@
 
         <div class="linha-amarela"></div>
 
-        <!-- Bloco 1: Duração do sorteio (0 a 30 segundos) -->
-        <div class="config-bloco">
+        <!-- Bloco 1 (Tema Padrão): Duração do sorteio (0 a 30 segundos) -->
+        <div id="config-bloco-sorteio-padrao" class="config-bloco">
           <div class="config-bloco-topo">
             <div>
               <label for="slider-duracao-sorteio" class="config-label">
@@ -523,10 +605,39 @@
           </div>
         </div>
 
-        <div class="linha-sutil"></div>
+        <!-- Bloco 1 (Tema Amigo da Onça): Duração de andar da onça (3s a 2min, passo de 3s) -->
+        <div id="config-bloco-andar-onca" class="config-bloco config-bloco-onca">
+          <div class="config-bloco-topo">
+            <div>
+              <label for="slider-andar-onca" class="config-label">
+                DURAÇÃO DE ANDAR DA ONÇA
+              </label>
+              <p class="config-descricao">
+                Tempo que a onça leva para cruzar a tela verticalmente (de 3 em 3 segundos, até 2 minutos).
+              </p>
+            </div>
+            <span id="valor-slider-andar-onca" class="config-badge-valor">30 segundos</span>
+          </div>
 
-        <!-- Bloco 2: Tempo do cronômetro (1 segundo a 10 minutos) -->
-        <div class="config-bloco">
+          <div class="slider-grupo">
+            <span class="slider-extremo">3s</span>
+            <input
+              type="range"
+              id="slider-andar-onca"
+              class="slider-custom"
+              min="3"
+              max="120"
+              step="3"
+              value="30"
+            />
+            <span class="slider-extremo">2m</span>
+          </div>
+        </div>
+
+        <div id="config-divisor-padrao" class="linha-sutil"></div>
+
+        <!-- Bloco 2 (Tema Padrão): Tempo do cronômetro (1 segundo a 10 minutos) -->
+        <div id="config-bloco-cronometro-padrao" class="config-bloco">
           <div class="config-bloco-topo">
             <div>
               <span class="config-label">TEMPO DO CRONÔMETRO</span>
@@ -638,6 +749,6 @@
   </section>
 
   <!-- Lógica principal do aplicativo -->
-  <script src="script.js?v=2"></script>
+  <script src="script.js?v=7"></script>
 </body>
 </html>
