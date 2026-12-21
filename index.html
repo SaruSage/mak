@@ -7,8 +7,8 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="BINGO MAK" />
-  <title>BINGO MAK</title>
+  <meta name="apple-mobile-web-app-title" content="JOGOS MAK" />
+  <title>JOGOS MAK</title>
 
   <!--
     ==========================================================================
@@ -32,8 +32,8 @@
   -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 
-  <!-- Folha de estilos principal (parâmetro ?v=23 evita cache antigo no GitHub Pages) -->
-  <link rel="stylesheet" href="styles.css?v=23" />
+  <!-- Folha de estilos principal (parâmetro ?v=27 evita cache antigo no GitHub Pages) -->
+  <link rel="stylesheet" href="styles.css?v=27" />
 </head>
 <body>
 
@@ -57,7 +57,7 @@
   <aside id="menu-lateral" class="menu-lateral" aria-label="Menu principal" aria-hidden="true">
     <div class="menu-cabecalho">
       <div class="logo-marca logo-pequena">
-        <span class="logo-leve">BINGO</span>
+        <span class="logo-leve">JOGOS</span>
         <span class="logo-forte">MAK</span>
       </div>
       <button type="button" id="btn-fechar-menu" class="btn-icone" aria-label="Fechar menu">
@@ -86,12 +86,12 @@
         aria-expanded="false"
       >
         <span>Trocar tema</span>
-        <span id="badge-tema-atual" class="badge-tema-atual">Padrão</span>
+        <span id="badge-tema-atual" class="badge-tema-atual">Bingo</span>
       </button>
 
       <div id="submenu-temas" class="submenu-temas" aria-hidden="true">
         <button type="button" class="submenu-tema-opcao ativo" data-tema="padrao">
-          Padrão (Globo)
+          Bingo Repaginado
         </button>
         <button type="button" class="submenu-tema-opcao" data-tema="onca">
           Amigo da Onça
@@ -117,7 +117,7 @@
   <section id="tela-entrada" class="tela tela-entrada ativa" aria-label="Tela inicial">
     <div class="entrada-conteudo">
       <h1 class="logo-marca logo-entrada">
-        <span class="logo-leve">BINGO</span>
+        <span class="logo-leve">JOGOS</span>
         <span class="logo-forte">MAK</span>
       </h1>
 
@@ -126,9 +126,19 @@
       </button>
     </div>
 
-    <!-- Topo do globo de hastes amarelas girando na base da tela -->
+    <!-- Topo do globo de hastes amarelas girando (tema Bingo Repaginado) -->
     <div class="entrada-globo-wrap" aria-hidden="true">
       <canvas id="canvas-globo-entrada" width="620" height="290"></canvas>
+    </div>
+
+    <!-- Vegetação inferior estilizada na Tela de Início (quando tema Amigo da Onça está ativo) -->
+    <div class="entrada-onca-cenario" aria-hidden="true">
+      <img
+        src="assets/plantas-cenario.png?v=2"
+        alt=""
+        class="entrada-onca-plantas"
+        draggable="false"
+      />
     </div>
   </section>
 
@@ -148,7 +158,7 @@
           <span></span><span></span><span></span>
         </button>
         <div class="logo-marca">
-          <span class="logo-leve">BINGO</span>
+          <span class="logo-leve">JOGOS</span>
           <span class="logo-forte">MAK</span>
         </div>
       </div>
@@ -291,7 +301,7 @@
         </button>
 
         <div class="logo-marca">
-          <span class="logo-leve">BINGO</span>
+          <span class="logo-leve">JOGOS</span>
           <span class="logo-forte">MAK</span>
         </div>
 
@@ -467,6 +477,21 @@
       ========================================================================
     -->
     <div id="palco-amigo-onca" class="palco-amigo-onca" aria-hidden="true">
+      <!-- Vídeo da onça saltando (z-index 1: atrás de todos os elementos quando o contador zera) -->
+      <div id="onca-salto-wrap" class="onca-salto-wrap" aria-hidden="true">
+        <video
+          id="video-onca-salto"
+          class="video-onca-salto"
+          src="assets/Video Project 4.mp4"
+          muted
+          playsinline
+          preload="auto"
+        ></video>
+      </div>
+
+      <!-- Lista minimalista dos já sorteados (canto esquerdo, meio da tela, sem barra nem balões) -->
+      <aside id="onca-historico-lista" class="onca-historico-lista" aria-label="Nomes já sorteados"></aside>
+
       <!-- Galho superior direito (PNG transparente) com contador arqueado (raio ~100px) dentro do tronco -->
       <div id="onca-galho-wrap" class="onca-galho-wrap" aria-live="polite">
         <img
@@ -574,9 +599,8 @@
       </div>
 
       <!--
-        Animação da pata de onça em arco de meia-lua (1.5s):
-        Passa por cima da vegetação e do nome do sorteado anterior para limpá-lo
-        antes do próximo sorteio.
+        Overlay das animações de retirada do nome (pata em meia-lua OU mordida da onça):
+        Ambas têm duração exata de 1.5s e ficam acima da vegetação e do nome sorteado.
       -->
       <div id="onca-pata-overlay" class="onca-pata-overlay" aria-hidden="true">
         <div id="pata-onca-movimento" class="pata-onca-movimento">
@@ -584,6 +608,17 @@
             id="img-pata-onca"
             class="img-pata-onca"
             src="assets/pata-onca.png"
+            alt=""
+            draggable="false"
+          />
+        </div>
+
+        <!-- Alternativa de retirada: cabeça da onça sobe 85% (550ms) e recua arrastando o nome (950ms) -->
+        <div id="mordida-onca-movimento" class="mordida-onca-movimento">
+          <img
+            id="img-mordida-onca"
+            class="img-mordida-onca"
+            src="assets/mordida-onca.png"
             alt=""
             draggable="false"
           />
@@ -601,7 +636,7 @@
     <div class="inscritos-container">
       <div class="inscritos-topo">
         <div class="logo-marca">
-          <span class="logo-leve">BINGO</span>
+          <span class="logo-leve">JOGOS</span>
           <span class="logo-forte">MAK</span>
         </div>
         <button type="button" id="btn-voltar-inscritos" class="btn-voltar-inscritos">
@@ -634,7 +669,7 @@
           <span></span><span></span><span></span>
         </button>
         <div class="logo-marca">
-          <span class="logo-leve">BINGO</span>
+          <span class="logo-leve">JOGOS</span>
           <span class="logo-forte">MAK</span>
         </div>
       </div>
@@ -812,7 +847,7 @@
             <p>
               No Safari, toque no ícone de <strong>Compartilhar</strong> (quadrado com seta para cima)
               e selecione <strong>Adicionar à Tela de Início</strong>. Depois, abra o
-              <strong>BINGO MAK</strong> pelo ícone criado na tela inicial para usar em tela cheia real.
+              <strong>JOGOS MAK</strong> pelo ícone criado na tela inicial para usar em tela cheia real.
             </p>
           </article>
 
@@ -830,6 +865,6 @@
   </section>
 
   <!-- Lógica principal do aplicativo -->
-  <script src="script.js?v=22"></script>
+  <script src="script.js?v=26"></script>
 </body>
 </html>

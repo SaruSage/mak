@@ -125,6 +125,10 @@ const elOncaCenarioPlantas = document.getElementById('onca-cenario-plantas');
 const elVideoPlantas = document.getElementById('video-plantas');
 const elImgPlantas = document.getElementById('img-plantas');
 const elPataOncaMovimento = document.getElementById('pata-onca-movimento');
+const elMordidaOncaMovimento = document.getElementById('mordida-onca-movimento');
+const elOncaSaltoWrap = document.getElementById('onca-salto-wrap');
+const elVideoOncaSalto = document.getElementById('video-onca-salto');
+const elOncaHistoricoLista = document.getElementById('onca-historico-lista');
 
 // Relógio de 18 segundos (ou tempo configurado)
 const elCamadaRelogio = document.getElementById('camada-relogio');
@@ -199,13 +203,9 @@ function mostrarTela(nomeTela) {
   if (nomeTela === 'inscritos') elTelaInscritos.classList.add('ativa');
   if (nomeTela === 'configuracoes') elTelaConfiguracoes.classList.add('ativa');
 
-  // Garante que a Tela 1 (entrada) permaneça sempre com o tema escuro original
-  const naEntrada = nomeTela === 'entrada';
-  document.body.classList.toggle('na-tela-entrada', naEntrada);
-  document.documentElement.classList.toggle(
-    'tema-onca-ativo',
-    estado.temaAtual === 'onca' && !naEntrada
-  );
+  // A Tela 1 agora também acompanha o tema Amigo da Onça quando selecionado
+  document.body.classList.toggle('na-tela-entrada', nomeTela === 'entrada');
+  document.documentElement.classList.toggle('tema-onca-ativo', estado.temaAtual === 'onca');
 
   if (nomeTela === 'sorteio' && estado.temaAtual === 'onca') {
     atualizarControlesOnca();
@@ -315,12 +315,9 @@ function aplicarTema(novoTema, salvar = true) {
 
   const ehOnca = temaValido === 'onca';
   document.body.classList.toggle('tema-onca', ehOnca);
-  document.documentElement.classList.toggle(
-    'tema-onca-ativo',
-    ehOnca && estado.telaAtual !== 'entrada'
-  );
+  document.documentElement.classList.toggle('tema-onca-ativo', ehOnca);
   elPalcoAmigoOnca.setAttribute('aria-hidden', String(!ehOnca));
-  elBadgeTemaAtual.textContent = ehOnca ? 'Onça' : 'Padrão';
+  elBadgeTemaAtual.textContent = ehOnca ? 'Onça' : 'Bingo';
 
   elOpcoesTema.forEach((btn) => {
     btn.classList.toggle('ativo', btn.dataset.tema === temaValido);
@@ -328,6 +325,7 @@ function aplicarTema(novoTema, salvar = true) {
 
   if (ehOnca) {
     cancelarRelogioSeAtivo();
+    renderizarHistoricoOnca(false);
   } else {
     interromperAnimacaoOnca();
   }
@@ -2094,8 +2092,271 @@ function triggerPawSwipe(onClearCallback, onCompleteCallback) {
 // Exposta no escopo global para testes manuais no console se desejar estudar
 window.triggerPawSwipe = triggerPawSwipe;
 
+// ============================================================================
+// 7.8. ANIMAÇÃO ALTERNATIVA: MORDIDA DA ONÇA (1500ms = 550ms + 950ms)
+// ----------------------------------------------------------------------------
+// - 0ms -> 550ms: sobe pelo centro inferior desacelerando (ease-out cúbico)
+//   até revelar exatamente 85% da imagem cobrindo o nome e a legenda.
+// - 550ms -> 1500ms (950ms): recua acelerando (ease-in) até sumir pela base,
+//   arrastando a legenda e o nome juntos para baixo na mesma velocidade exata!
+// ============================================================================
+const mordidaSwipe = {
+  ativo: false,
+  inicioMs: 0,
+  duracaoSubidaMs: 550,
+  duracaoRecuoMs: 950,
+  duracaoTotalMs: 1500,
+  onClear: null,
+  onComplete: null,
+};
+
+let proximaAnimacaoLimpeza = 'mordida'; // Alterna entre 'mordida' e 'pata' a cada sorteio
+
+function cancelarMordidaSwipe() {
+  mordidaSwipe.ativo = false;
+  mordidaSwipe.onClear = null;
+  mordidaSwipe.onComplete = null;
+  elMordidaOncaMovimento.classList.remove('mordendo');
+  elMordidaOncaMovimento.style.transform = 'translate3d(-50%, 100%, 0)';
+  elOncaNomeBar.classList.remove('sendo-arrastado');
+  elOncaNomeBar.style.transform = '';
+}
+
+function atualizarMordidaSwipe(agora) {
+  if (!mordidaSwipe.ativo) return;
+
+  const decorrido = agora - mordidaSwipe.inicioMs;
+
+  if (decorrido <= mordidaSwipe.duracaoSubidaMs) {
+    // Fase 1 (0ms -> 550ms): sobe desacelerando até 78% visível (translateY: 100% -> 22%)
+    const t1 = Math.min(1, Math.max(0, decorrido / mordidaSwipe.duracaoSubidaMs));
+    const easeOut = 1 - Math.pow(1 - t1, 3);
+    const yPct = 100 - easeOut * 78;
+    elMordidaOncaMovimento.style.transform = `translate3d(-50%, ${yPct.toFixed(3)}%, 0)`;
+    return;
+  }
+
+  // Fase 2 (550ms -> 1500ms = 950ms): recua acelerando (22% -> 100%) arrastando o nome junto!
+  const t2 = Math.min(1, Math.max(0, (decorrido - mordidaSwipe.duracaoSubidaMs) / mordidaSwipe.duracaoRecuoMs));
+  const easeIn = Math.pow(t2, 2.4);
+  const yPct = 22 + easeIn * 78;
+
+  elMordidaOncaMovimento.style.transform = `translate3d(-50%, ${yPct.toFixed(3)}%, 0)`;
+
+  // Arrasta a legenda e o nome exatamente na mesma velocidade em pixels da cabeça recuando
+  const alturaCabeca = elMordidaOncaMovimento.offsetHeight || 450;
+  const deslocamentoPx = ((yPct - 22) / 100) * alturaCabeca;
+  elOncaNomeBar.classList.add('sendo-arrastado');
+  elOncaNomeBar.style.transform = `translate(-50%, ${deslocamentoPx.toFixed(2)}px)`;
+
+  if (decorrido >= mordidaSwipe.duracaoTotalMs) {
+    const cbLimpar = mordidaSwipe.onClear;
+    const cbFinal = mordidaSwipe.onComplete;
+    cancelarMordidaSwipe();
+    if (typeof cbLimpar === 'function') cbLimpar();
+    if (typeof cbFinal === 'function') cbFinal();
+  }
+}
+
+/**
+ * Dispara a animação da mordida da onça (1.5s total: 550ms subida + 950ms recuo).
+ * @param {Function} [onClearCallback] - Limpa o texto ao fim do arrasto.
+ * @param {Function} [onCompleteCallback] - Inicia o próximo sorteio ao término de 1500ms.
+ */
+function triggerBiteSwipe(onClearCallback, onCompleteCallback) {
+  cancelarPawSwipe();
+  cancelarMordidaSwipe();
+
+  mordidaSwipe.ativo = true;
+  mordidaSwipe.inicioMs = performance.now();
+  mordidaSwipe.onClear = onClearCallback || null;
+  mordidaSwipe.onComplete = onCompleteCallback || null;
+
+  elMordidaOncaMovimento.classList.add('mordendo');
+  atualizarMordidaSwipe(mordidaSwipe.inicioMs);
+}
+
+window.triggerBiteSwipe = triggerBiteSwipe;
+
+// ============================================================================
+// 7.9. SALTO DA ONÇA AO ZERAR + LISTA MINIMALISTA ROLÁVEL À ESQUERDA
+// ----------------------------------------------------------------------------
+// - Quando o cronômetro da onça zera: roda Video Project 4.mp4 atrás de todos
+//   os elementos (z-index 1) e só depois exibe o botão SORTEAR.
+// - Lista à esquerda (meio da tela, sem barra de rolagem nem balões):
+//   exibe os 4 últimos nomes (3 maiores + 4º menor), e ao rolar até o fim
+//   exibe apenas os 3 últimos todos maiores.
+// ============================================================================
+let oncaSaltoAtivo = false;
+let timerFimSalto = null;
+let oncaScrollOffset = 0;
+let ultimoScrollOncaMs = 0;
+
+function ajustarVelocidadeSaltoOnca() {
+  const d = elVideoOncaSalto.duration;
+  const duracaoNatural = Number.isFinite(d) && d > 0 ? d : 3;
+  // Acelera proporcionalmente para o salto durar exatamente 1,5 segundo
+  elVideoOncaSalto.playbackRate = Math.min(16, Math.max(0.1, duracaoNatural / 1.5));
+}
+
+function encerrarSaltoOnca(reexibirBotao = false) {
+  if (timerFimSalto) {
+    clearTimeout(timerFimSalto);
+    timerFimSalto = null;
+  }
+  oncaSaltoAtivo = false;
+  elVideoOncaSalto.pause();
+  elVideoOncaSalto.currentTime = 0;
+  elVideoOncaSalto.playbackRate = 1;
+  elOncaSaltoWrap.classList.remove('visivel');
+  elOncaSaltoWrap.setAttribute('aria-hidden', 'true');
+
+  if (reexibirBotao) {
+    estado.oncaAnimando = false;
+    elOncaAcoesCentro.classList.remove('oculto');
+    atualizarControlesOnca();
+  }
+}
+
+function iniciarSaltoOnca() {
+  if (timerFimSalto) {
+    clearTimeout(timerFimSalto);
+    timerFimSalto = null;
+  }
+  oncaSaltoAtivo = true;
+  estado.oncaAnimando = true;
+
+  elOncaSaltoWrap.classList.add('visivel');
+  elOncaSaltoWrap.setAttribute('aria-hidden', 'false');
+  elVideoOncaSalto.currentTime = 0;
+  ajustarVelocidadeSaltoOnca();
+  elVideoOncaSalto.play().catch(() => {
+    encerrarSaltoOnca(true);
+  });
+
+  // Garante término exato em ~1,5s mesmo que haja pequena variação de decodificação
+  timerFimSalto = setTimeout(() => {
+    if (oncaSaltoAtivo) {
+      encerrarSaltoOnca(true);
+    }
+  }, 1550);
+}
+
+elVideoOncaSalto.addEventListener('loadedmetadata', () => {
+  if (oncaSaltoAtivo) {
+    ajustarVelocidadeSaltoOnca();
+  }
+});
+
+elVideoOncaSalto.addEventListener('ended', () => {
+  if (oncaSaltoAtivo) {
+    encerrarSaltoOnca(true);
+  }
+});
+
+/**
+ * Renderiza a janela de nomes já sorteados no canto esquerdo (meio da tela).
+ * - Se não chegou ao fim da lista: mostra 4 itens (3 maiores + 1 menor embaixo).
+ * - Se chegou ao fim da lista (ou há <= 3 itens): mostra apenas os 3 últimos todos maiores.
+ */
+function renderizarHistoricoOnca(animarNovo = false) {
+  elOncaHistoricoLista.innerHTML = '';
+
+  const listaInvertida = [...estado.historicoSorteados].reverse();
+  const total = listaInvertida.length;
+  if (total === 0) return;
+
+  const maxOffset = Math.max(0, total - 3);
+  if (animarNovo) {
+    oncaScrollOffset = 0;
+  } else {
+    oncaScrollOffset = Math.min(maxOffset, Math.max(0, oncaScrollOffset));
+  }
+
+  const noFimDaLista = oncaScrollOffset >= maxOffset;
+  const qtdExibir = noFimDaLista ? Math.min(3, total - oncaScrollOffset) : 4;
+  const fatia = listaInvertida.slice(oncaScrollOffset, oncaScrollOffset + qtdExibir);
+
+  fatia.forEach((registro, idx) => {
+    const div = document.createElement('div');
+    div.className = 'onca-hist-item';
+
+    // Os 3 mais acima são maiores; o 4º (quando não estamos no fim da lista) é menor
+    if (!noFimDaLista && idx === 3) {
+      div.classList.add('onca-hist-menor');
+    } else {
+      div.classList.add('onca-hist-maior');
+    }
+
+    // Animação delicada: novo nome surge em 1s acima e anteriores se deslocam para baixo
+    if (animarNovo) {
+      if (idx === 0) {
+        div.classList.add('novo-surgindo');
+      } else {
+        div.classList.add('deslocando-baixo');
+      }
+    }
+
+    div.textContent = registro.nome;
+    div.title = `${registro.ordem}º sorteado: ${registro.nome}`;
+    elOncaHistoricoLista.appendChild(div);
+  });
+}
+
+// Rolagem suave com roda do mouse sobre os nomes (sem exibir barra de rolagem)
+elOncaHistoricoLista.addEventListener(
+  'wheel',
+  (evento) => {
+    const total = estado.historicoSorteados.length;
+    if (total <= 3) return;
+
+    evento.preventDefault();
+    const agora = performance.now();
+    if (agora - ultimoScrollOncaMs < 110) return;
+    ultimoScrollOncaMs = agora;
+
+    const maxOffset = Math.max(0, total - 3);
+    const proximo =
+      evento.deltaY > 0
+        ? Math.min(maxOffset, oncaScrollOffset + 1)
+        : Math.max(0, oncaScrollOffset - 1);
+
+    if (proximo !== oncaScrollOffset) {
+      oncaScrollOffset = proximo;
+      renderizarHistoricoOnca(false);
+    }
+  },
+  { passive: false }
+);
+
+// Suporte a deslizar o dedo (touch) na lista à esquerda no celular
+let toqueInicioY = null;
+elOncaHistoricoLista.addEventListener('touchstart', (e) => {
+  toqueInicioY = e.touches[0]?.clientY ?? null;
+});
+elOncaHistoricoLista.addEventListener('touchend', (e) => {
+  if (toqueInicioY === null) return;
+  const fimY = e.changedTouches[0]?.clientY ?? toqueInicioY;
+  const diff = toqueInicioY - fimY;
+  toqueInicioY = null;
+
+  if (Math.abs(diff) < 20) return;
+  const maxOffset = Math.max(0, estado.historicoSorteados.length - 3);
+  const proximo =
+    diff > 0
+      ? Math.min(maxOffset, oncaScrollOffset + 1)
+      : Math.max(0, oncaScrollOffset - 1);
+
+  if (proximo !== oncaScrollOffset) {
+    oncaScrollOffset = proximo;
+    renderizarHistoricoOnca(false);
+  }
+});
+
 function interromperAnimacaoOnca() {
   cancelarPawSwipe();
+  cancelarMordidaSwipe();
+  encerrarSaltoOnca(false);
   oncaAnim.ativo = false;
   oncaAnim.acelerando = false;
   oncaAnim.progresso = 0;
@@ -2117,7 +2378,7 @@ function interromperAnimacaoOnca() {
 
   elOncaTimerGrupo.classList.remove('visivel');
   elOncaTimerGrupo.setAttribute('aria-hidden', 'true');
-  elOncaTimerPill.classList.remove('acelerando');
+  elOncaTimerPill.classList.remove('acelerando', 'piscando-alerta', 'critico-vermelho');
   elBtnAcelerarOnca.disabled = false;
 
   elOncaAcoesCentro.classList.remove('oculto');
@@ -2125,6 +2386,8 @@ function interromperAnimacaoOnca() {
 
 function resetarPalcoOnca(recolherPlantasAnimado = false) {
   interromperAnimacaoOnca();
+  oncaScrollOffset = 0;
+  elOncaHistoricoLista.innerHTML = '';
   elOncaNomeBar.classList.remove('visivel');
   elOncaNomeSorteado.textContent = '';
   elOncaOrdemSorteado.textContent = '';
@@ -2186,14 +2449,38 @@ function atualizarAnimacaoOnca(agora) {
     }
   }
 
-  // Atualiza o cronômetro com o tempo restante real
+  // Atualiza o cronômetro com o tempo restante real e alertas visuais (<=10s pisca, <=5s vermelho)
   const restanteProgresso = Math.max(0, 1 - oncaAnim.progresso);
   const msRestantes = oncaAnim.velocidadePorMs > 0 ? restanteProgresso / oncaAnim.velocidadePorMs : 0;
+  const segRestantes = Math.max(0, Math.ceil(msRestantes / 1000));
   elOncaTimerPill.textContent = formatarTimerOnca(msRestantes / 1000);
+  elOncaTimerPill.classList.toggle('piscando-alerta', segRestantes <= 10);
+  elOncaTimerPill.classList.toggle('critico-vermelho', segRestantes <= 5);
 
   if (oncaAnim.progresso >= 1) {
-    interromperAnimacaoOnca();
-    atualizarControlesOnca();
+    // Encerra a descida e oculta o cronômetro, mantendo o botão SORTEAR oculto durante o salto!
+    oncaAnim.ativo = false;
+    oncaAnim.acelerando = false;
+    oncaAnim.progresso = 0;
+
+    elVideoOncaCurto.pause();
+    elVideoOncaLongo.pause();
+    elVideoOncaCurto.currentTime = 0;
+    elVideoOncaLongo.currentTime = 0;
+    elVideoOncaCurto.playbackRate = 1;
+    elVideoOncaLongo.playbackRate = 1;
+    elVideoOncaCurto.classList.add('ativo');
+    elVideoOncaLongo.classList.remove('ativo');
+    elOncaViajante.classList.remove('atravessando');
+    aplicarPosicaoOnca(0);
+
+    elOncaTimerGrupo.classList.remove('visivel');
+    elOncaTimerGrupo.setAttribute('aria-hidden', 'true');
+    elOncaTimerPill.classList.remove('acelerando', 'piscando-alerta', 'critico-vermelho');
+    elBtnAcelerarOnca.disabled = false;
+
+    // Dispara o vídeo da onça saltando ao fundo; o botão SORTEAR aparece ao fim dele!
+    iniciarSaltoOnca();
   }
 }
 
@@ -2210,7 +2497,14 @@ function avancarLoopVideoCurto() {
 }
 
 function iniciarSorteioOnca() {
-  if (estado.oncaAnimando || oncaAnim.ativo || pataSwipe.ativo || estado.disponiveis.length === 0) {
+  if (
+    estado.oncaAnimando ||
+    oncaAnim.ativo ||
+    pataSwipe.ativo ||
+    mordidaSwipe.ativo ||
+    oncaSaltoAtivo ||
+    estado.disponiveis.length === 0
+  ) {
     return;
   }
 
@@ -2221,26 +2515,31 @@ function iniciarSorteioOnca() {
   elOncaAcoesCentro.classList.add('oculto');
   elBtnSortearOnca.disabled = true;
 
-  // Se já existe um nome sorteado na base, passa a pata em meia-lua (1.5s) para limpar antes do próximo!
+  // Se já existe um nome sorteado na base, alterna entre a Mordida e a Pata (ambas 1.5s)!
   const temNomeAnterior =
     elOncaNomeBar.classList.contains('visivel') &&
     elOncaNomeSorteado.textContent.trim().length > 0;
 
   if (temNomeAnterior) {
-    triggerPawSwipe(
-      () => {
-        // Callback aos 600ms: limpa/oculta o nome do sorteado anterior
-        elOncaNomeBar.classList.remove('visivel');
-        elOncaOrdemSorteado.textContent = '';
-        elOncaNomeSorteado.textContent = '';
-      },
-      () => {
-        // Ao concluir os 1500ms da pata, inicia o novo sorteio normalmente
-        if (estado.telaAtual === 'sorteio' && estado.temaAtual === 'onca') {
-          executarSorteioOnca();
-        }
+    const limparNomeAnterior = () => {
+      elOncaNomeBar.classList.remove('visivel');
+      elOncaOrdemSorteado.textContent = '';
+      elOncaNomeSorteado.textContent = '';
+    };
+
+    const continuarProximoSorteio = () => {
+      if (estado.telaAtual === 'sorteio' && estado.temaAtual === 'onca') {
+        executarSorteioOnca();
       }
-    );
+    };
+
+    if (proximaAnimacaoLimpeza === 'mordida') {
+      proximaAnimacaoLimpeza = 'pata';
+      triggerBiteSwipe(limparNomeAnterior, continuarProximoSorteio);
+    } else {
+      proximaAnimacaoLimpeza = 'mordida';
+      triggerPawSwipe(limparNomeAnterior, continuarProximoSorteio);
+    }
   } else {
     executarSorteioOnca();
   }
@@ -2259,11 +2558,15 @@ function executarSorteioOnca() {
     globoSorteio.bolinhas.pop();
   }
 
+  // O sorteado anterior só entra na lista de já sorteados agora que o novo nome foi sorteado!
+  if (estado.sorteadoDaVez) {
+    estado.historicoSorteados.push(estado.sorteadoDaVez);
+    renderizarHistoricoSorteados();
+    renderizarHistoricoOnca(true);
+  }
+
   estado.contadorOrdem += 1;
-  const registro = { ordem: estado.contadorOrdem, nome: nomeSorteado };
-  estado.sorteadoDaVez = registro;
-  estado.historicoSorteados.push(registro);
-  renderizarHistoricoSorteados();
+  estado.sorteadoDaVez = { ordem: estado.contadorOrdem, nome: nomeSorteado };
   atualizarControlesSorteio();
 
   // 2. No 1º sorteio, faz surgir o cenário inferior de plantas (vídeo -> imagem fixa)
@@ -2302,7 +2605,9 @@ function executarSorteioOnca() {
 
   // 5. Mostra o cronômetro e o botão X ao lado do contador de restantes
   elOncaTimerPill.textContent = formatarTimerOnca(duracaoSeg);
-  elOncaTimerPill.classList.remove('acelerando');
+  elOncaTimerPill.classList.remove('acelerando', 'piscando-alerta', 'critico-vermelho');
+  elOncaTimerPill.classList.toggle('piscando-alerta', duracaoSeg <= 10);
+  elOncaTimerPill.classList.toggle('critico-vermelho', duracaoSeg <= 5);
   elBtnAcelerarOnca.disabled = false;
   elOncaTimerGrupo.classList.add('visivel');
   elOncaTimerGrupo.setAttribute('aria-hidden', 'false');
@@ -2753,6 +3058,7 @@ function loopPrincipal(agora) {
       atualizarAnimacaoOnca(agora);
       atualizarReversoPlantas(agora);
       atualizarPawSwipe(agora);
+      atualizarMordidaSwipe(agora);
     } else {
       desenharGloboSorteio(agora);
     }

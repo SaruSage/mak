@@ -2072,14 +2072,14 @@ body {
 }
 
 /* ============================================================================
-   TEMA "AMIGO DA ONÇA" — MINIMALISTA (#f9f9fa) + TRAVESSIA VERTICAL DA ONÇA
+   TEMA "AMIGO DA ONÇA" — MINIMALISTA (#f4f2e6) + TRAVESSIA VERTICAL DA ONÇA
    ----------------------------------------------------------------------------
-   Regra importante: a Tela 1 (entrada) permanece 100% intacta (escura/dourada).
-   O tema minimalista entra em ação a partir da Tela 2 (organização), Tela 3
-   (sorteio da onça), Tela 4 (inscritos) e Tela 5 (configurações).
+   Aplica o visual minimalista creme em TODAS as telas (inclusive na Tela 1 de
+   entrada, substituindo o globo amarelo pelo cenário de plantas na base).
    ============================================================================ */
 .palco-amigo-onca,
-.config-bloco-onca {
+.config-bloco-onca,
+.entrada-onca-cenario {
   display: none;
 }
 
@@ -2093,89 +2093,138 @@ body.tema-onca #config-bloco-cronometro-padrao {
   display: none;
 }
 
-/* Quando está fora da Tela 1 com o tema Amigo da Onça ativo: fundo idêntico ao vídeo */
+/* Fundo creme idêntico ao vídeo em todo o aplicativo quando Amigo da Onça está ativo */
 html.tema-onca-ativo,
-body.tema-onca:not(.na-tela-entrada) {
+body.tema-onca {
   background-color: var(--cor-fundo-onca);
   color: #14181f;
 }
 
-body.tema-onca:not(.na-tela-entrada) .fundo-lava {
+body.tema-onca .fundo-lava {
   opacity: 0;
   transition: opacity 0.3s ease;
 }
 
+/* Tela 1 (Início) adaptada ao tema Amigo da Onça */
+body.tema-onca .entrada-globo-wrap {
+  display: none;
+}
+
+body.tema-onca .entrada-onca-cenario {
+  display: block;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100vw;
+  height: calc(clamp(135px, 22.5vw, 432px) + var(--deslocamento-img-plantas));
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.entrada-onca-plantas {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: auto;
+  display: block;
+  padding-bottom: var(--deslocamento-img-plantas);
+  background: linear-gradient(
+    to top,
+    var(--cor-preenchimento-plantas) var(--deslocamento-img-plantas),
+    transparent var(--deslocamento-img-plantas)
+  );
+}
+
+body.tema-onca .btn-iniciar-entrada {
+  background: #14181f;
+  color: var(--cor-fundo-onca);
+  border: 2px solid #14181f;
+  box-shadow: 0 12px 28px rgba(20, 24, 31, 0.16);
+}
+
+body.tema-onca .btn-iniciar-entrada:hover {
+  background: var(--cor-fundo-onca);
+  color: #14181f;
+  border-color: #14181f;
+  transform: none;
+  filter: none;
+  box-shadow: 0 14px 32px rgba(20, 24, 31, 0.12);
+}
+
 /* Menu lateral esquerdo adaptado à estética minimalista "Amigo da Onça" */
-body.tema-onca:not(.na-tela-entrada) .menu-overlay {
+body.tema-onca .menu-overlay {
   background: rgba(20, 24, 31, 0.38);
 }
 
-body.tema-onca:not(.na-tela-entrada) .menu-lateral {
+body.tema-onca .menu-lateral {
   background: var(--cor-fundo-onca);
   border-right: 1.5px solid rgba(20, 24, 31, 0.14);
   box-shadow: 16px 0 38px rgba(20, 24, 31, 0.14);
 }
 
-body.tema-onca:not(.na-tela-entrada) .menu-cabecalho,
-body.tema-onca:not(.na-tela-entrada) .menu-rodape {
+body.tema-onca .menu-cabecalho,
+body.tema-onca .menu-rodape {
   border-color: rgba(20, 24, 31, 0.14);
 }
 
-body.tema-onca:not(.na-tela-entrada) .btn-icone {
+body.tema-onca .btn-icone {
   color: #475569;
 }
 
-body.tema-onca:not(.na-tela-entrada) .btn-icone:hover {
+body.tema-onca .btn-icone:hover {
   background: rgba(20, 24, 31, 0.08);
   color: #14181f;
 }
 
-body.tema-onca:not(.na-tela-entrada) .menu-item {
+body.tema-onca .menu-item {
   color: #14181f;
 }
 
-body.tema-onca:not(.na-tela-entrada) .menu-item:hover {
+body.tema-onca .menu-item:hover {
   background: rgba(20, 24, 31, 0.07);
   border-color: rgba(20, 24, 31, 0.16);
   color: #14181f;
 }
 
-body.tema-onca:not(.na-tela-entrada) .menu-divisor {
+body.tema-onca .menu-divisor {
   border-top-color: rgba(20, 24, 31, 0.14);
 }
 
-body.tema-onca:not(.na-tela-entrada) .badge-tema-atual {
+body.tema-onca .badge-tema-atual {
   background: #14181f;
   color: var(--cor-fundo-onca);
   border-color: #14181f;
 }
 
-body.tema-onca:not(.na-tela-entrada) .submenu-temas {
+body.tema-onca .submenu-temas {
   border-left-color: rgba(20, 24, 31, 0.18);
 }
 
-body.tema-onca:not(.na-tela-entrada) .submenu-tema-opcao {
+body.tema-onca .submenu-tema-opcao {
   color: #475569;
 }
 
-body.tema-onca:not(.na-tela-entrada) .submenu-tema-opcao:hover {
+body.tema-onca .submenu-tema-opcao:hover {
   background: rgba(20, 24, 31, 0.06);
   color: #14181f;
 }
 
-body.tema-onca:not(.na-tela-entrada) .submenu-tema-opcao.ativo {
+body.tema-onca .submenu-tema-opcao.ativo {
   background: rgba(20, 24, 31, 0.1);
   border-color: rgba(20, 24, 31, 0.25);
   color: #14181f;
 }
 
-body.tema-onca:not(.na-tela-entrada) .menu-item-perigo {
+body.tema-onca .menu-item-perigo {
   color: var(--cor-fundo-onca);
   background: #14181f;
   border: 1.5px solid #14181f;
 }
 
-body.tema-onca:not(.na-tela-entrada) .menu-item-perigo:hover {
+body.tema-onca .menu-item-perigo:hover {
   background: var(--cor-fundo-onca);
   border-color: #14181f;
   color: #14181f;
@@ -2184,36 +2233,36 @@ body.tema-onca:not(.na-tela-entrada) .menu-item-perigo:hover {
 }
 
 /* Cabeçalho, logotipo e botões no tema minimalista claro */
-body.tema-onca:not(.na-tela-entrada) .logo-leve,
-body.tema-onca:not(.na-tela-entrada) .logo-forte {
+body.tema-onca .logo-leve,
+body.tema-onca .logo-forte {
   color: #14181f;
 }
 
-body.tema-onca:not(.na-tela-entrada) .btn-tres-pontos span {
+body.tema-onca .btn-tres-pontos span {
   background: #14181f;
 }
 
-body.tema-onca:not(.na-tela-entrada) .btn-tres-pontos:hover {
+body.tema-onca .btn-tres-pontos:hover {
   background: rgba(20, 24, 31, 0.07);
 }
 
-body.tema-onca:not(.na-tela-entrada) .btn-pontos-amarelo span {
+body.tema-onca .btn-pontos-amarelo span {
   background: #b46506;
 }
 
-body.tema-onca:not(.na-tela-entrada) .indicador-restantes {
+body.tema-onca .indicador-restantes {
   color: #475569;
   background: rgba(20, 24, 31, 0.05);
   border-color: rgba(20, 24, 31, 0.14);
 }
 
-body.tema-onca:not(.na-tela-entrada) .btn-tela-cheia {
+body.tema-onca .btn-tela-cheia {
   color: #14181f;
   border-color: rgba(20, 24, 31, 0.24);
   background: rgba(20, 24, 31, 0.05);
 }
 
-body.tema-onca:not(.na-tela-entrada) .btn-voltar-inscritos {
+body.tema-onca .btn-voltar-inscritos {
   color: #14181f;
   border-color: rgba(20, 24, 31, 0.35);
 }
@@ -2389,6 +2438,117 @@ body.tema-onca .tela-sorteio .indicador-restantes {
   display: none !important;
 }
 
+/* Vídeo da onça saltando ao fundo (z-index 1: atrás de todos os elementos da tela) */
+.onca-salto-wrap {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  overflow: hidden;
+}
+
+.onca-salto-wrap.visivel {
+  opacity: 1;
+}
+
+.video-onca-salto {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transform: scale(1.5);
+  transform-origin: center center;
+  mix-blend-mode: multiply; /* Funde o fundo claro do vídeo no #f4f2e6 deixando só a onça saltando */
+}
+
+/* ============================================================================
+   LISTA MINIMALISTA DE JÁ SORTEADOS (CANTO ESQUERDO, MEIO DA ALTURA DA TELA)
+   - Sem balões, sem caixas, sem barra de rolagem (apenas as palavras no fundo)
+   - Mostra até 4 nomes: os 3 mais acima maiores e o 4º (mais antigo) menor;
+     ao chegar ao fim da lista, mostra apenas os 3 últimos todos maiores!
+   ============================================================================ */
+.onca-historico-lista {
+  position: fixed;
+  left: clamp(1.5rem, 3.6vw, 3.4rem);
+  top: 50vh;
+  transform: translateY(-50%);
+  z-index: 7;
+  width: min(280px, 34vw);
+  min-height: 190px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.55rem;
+  user-select: none;
+  overflow: hidden;
+  scrollbar-width: none; /* Oculta barra de rolagem no Firefox */
+}
+
+.onca-historico-lista::-webkit-scrollbar {
+  display: none; /* Oculta barra de rolagem no Chrome/Edge/Safari */
+}
+
+.onca-hist-item {
+  font-family: var(--fonte-destaque);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #14181f;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform-origin: left center;
+  transition: font-size 0.45s ease, opacity 0.45s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Os 3 nomes mais acima: ligeiramente maiores e bem presentes */
+.onca-hist-item.onca-hist-maior {
+  font-size: clamp(1.15rem, 1.8vw, 1.55rem);
+  font-weight: 700;
+  opacity: 0.92;
+}
+
+/* O 4º nome (mais antigo abaixo): ligeiramente menor e mais suave */
+.onca-hist-item.onca-hist-menor {
+  font-size: clamp(0.88rem, 1.25vw, 1.08rem);
+  font-weight: 500;
+  opacity: 0.48;
+}
+
+/* Animação delicada de 1 segundo para o novo nome surgindo acima */
+.onca-hist-item.novo-surgindo {
+  animation: surgirNomeHistoricoOnca 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Deslocamento delicado dos nomes anteriores descendo para dar espaço ao novo */
+.onca-hist-item.deslocando-baixo {
+  animation: deslocarBaixoHistoricoOnca 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes surgirNomeHistoricoOnca {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+  100% {
+    opacity: 0.92;
+    transform: translateY(0);
+  }
+}
+
+@keyframes deslocarBaixoHistoricoOnca {
+  0% {
+    transform: translateY(-24px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
 /* Galho superior direito com o contador escrito dentro do tronco preto (cor do fundo #f4f2e6) */
 .onca-galho-wrap {
   position: fixed;
@@ -2471,8 +2631,19 @@ body.tema-onca .onca-timer-grupo.visivel {
   white-space: nowrap;
 }
 
-.onca-timer-pill.acelerando {
-  color: #b91c1c;
+.onca-timer-pill.acelerando,
+.onca-timer-pill.critico-vermelho {
+  color: #dc2626;
+}
+
+/* Pisca suavemente nos 10 segundos finais do cronômetro da onça */
+.onca-timer-pill.piscando-alerta {
+  animation: piscarCronometroOnca 0.85s ease-in-out infinite;
+}
+
+@keyframes piscarCronometroOnca {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.22; }
 }
 
 .btn-acelerar-onca {
@@ -2722,6 +2893,11 @@ body.tema-onca .onca-timer-grupo.visivel {
   transform: translate(-50%, 0);
 }
 
+/* Remove transição CSS enquanto a mordida arrasta o texto em 60fps */
+.onca-nome-bar.sendo-arrastado {
+  transition: none !important;
+}
+
 /* Legenda (ex: 2º SORTEADO) mantida no tamanho original */
 .onca-ordem-sorteado {
   font-size: clamp(0.72rem, 1vw, 0.92rem);
@@ -2783,6 +2959,34 @@ body.tema-onca .onca-timer-grupo.visivel {
   transform: rotate(var(--rotacao-base-pata));
   user-select: none;
   filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.35));
+}
+
+/* ============================================================================
+   ANIMAÇÃO ALTERNATIVA: MORDIDA DA ONÇA (1.5s = 550ms subida + 950ms recuo)
+   - Aumentada em 1,25x (55vh); sobe desacelerando até 78% da imagem cobrir o nome
+   - Recua acelerando por 950ms arrastando a legenda e o nome juntos para baixo
+   ============================================================================ */
+.mordida-onca-movimento {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  height: clamp(362px, 55vh, 675px);
+  width: auto;
+  transform: translate3d(-50%, 100%, 0);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.mordida-onca-movimento.mordendo {
+  opacity: 1;
+}
+
+.img-mordida-onca {
+  display: block;
+  height: 100%;
+  width: auto;
+  user-select: none;
+  filter: drop-shadow(0 -8px 24px rgba(0, 0, 0, 0.28));
 }
 
 /*
