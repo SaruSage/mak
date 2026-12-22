@@ -145,7 +145,6 @@ const elSubtituloInscritos = document.getElementById('subtitulo-inscritos');
 const elUlInscritos = document.getElementById('ul-inscritos');
 const elInputBuscaInscritos = document.getElementById('input-busca-inscritos');
 const elBtnOrdenarInscritos = document.getElementById('btn-ordenar-inscritos');
-const elBadgeAoVivoInscritos = document.getElementById('badge-ao-vivo-inscritos');
 
 // Tela 5 (Configurações)
 const elBtnVoltarConfig = document.getElementById('btn-voltar-config');
@@ -349,6 +348,8 @@ function aplicarTema(novoTema, salvar = true) {
     } catch {
       // Ignora em modo privado
     }
+    // Sincroniza o tema atual com a sala no Firebase para que os celulares acompanhem o visual
+    sincronizarListaFirebase();
   }
 }
 
@@ -552,7 +553,7 @@ function inicializarFirebase() {
   }
 }
 
-/** Envia a lista atual de participantes para o Firebase Realtime Database */
+/** Envia a lista atual de participantes e o tema ativo para o Firebase Realtime Database */
 function sincronizarListaFirebase() {
   if (!firebaseDB || !salaAtualId) return;
 
@@ -560,6 +561,7 @@ function sincronizarListaFirebase() {
     .ref(`salas/${salaAtualId}`)
     .set({
       participantes: estado.participantes,
+      tema: estado.temaAtual,
       atualizadoEm: Date.now(),
     })
     .catch(() => {
@@ -572,7 +574,6 @@ function encerrarEscutaSalaAoVivo() {
     refEscutaSala.off();
     refEscutaSala = null;
   }
-  elBadgeAoVivoInscritos.classList.remove('ativo');
 }
 
 /** Codifica a lista de participantes em Base64 UTF-8 seguro para URL (modo offline #lista=...) */
@@ -853,14 +854,17 @@ function abrirSalaAoVivo(salaId) {
     return;
   }
 
-  elBadgeAoVivoInscritos.classList.add('ativo');
-  elSubtituloInscritos.textContent = `Conectando à sala ${salaId}...`;
-  elUlInscritos.innerHTML = '<li>Carregando lista ao vivo...</li>';
+  elSubtituloInscritos.textContent = `Carregando sala ${salaId}...`;
+  elUlInscritos.innerHTML = '<li>Carregando lista...</li>';
 
   refEscutaSala = firebaseDB.ref(`salas/${salaId}`);
   refEscutaSala.on('value', (snapshot) => {
     const dados = snapshot.val();
     const lista = Array.isArray(dados?.participantes) ? dados.participantes : [];
+    // Acompanha automaticamente o tema atual da plataforma ("padrao" Bingo vs "onca")
+    if (dados?.tema === 'onca' || dados?.tema === 'padrao') {
+      aplicarTema(dados.tema, false);
+    }
     inscritosBase = lista;
     renderizarListaInscritosPublica();
   });
@@ -975,20 +979,20 @@ function criarBolinhasFidedignas(itens) {
 /**
  * Projeta um ponto 3D ESTÁTICO (suportes, base, eixos) usando uma perspectiva
  * harmônica e consistente:
- * - tiltY = -0.14: gira levemente o lado DIREITO (da manivela) para frente,
- *   deixando a manivela e os dois rolamentos 100% visíveis e alinhados.
- * - tiltX =  0.08: leve visão de cima para mostrar o topo da base 3D.
+ * - tiltY = -0.21 + CAM_3D = 920: deixa a face lateral DIREITA da base
+ *   fisicamente visível (com sombra suave) e mantém manivela e rolamentos alinhados.
+ * - tiltX =  0.09: leve visão de cima para destacar o topo da base 3D e os encaixes.
  */
-const CAM_3D = 820;
+const CAM_3D = 920;
 
 function projetarPonto3DEstrutura(x, y, z) {
-  const tiltY = -0.14;
+  const tiltY = -0.21;
   const cosY = Math.cos(tiltY);
   const sinY = Math.sin(tiltY);
   const x1 = x * cosY + z * sinY;
   const z1 = -x * sinY + z * cosY;
 
-  const tiltX = 0.08;
+  const tiltX = 0.09;
   const cosX = Math.cos(tiltX);
   const sinX = Math.sin(tiltX);
   const y2 = y * cosX - z1 * sinX;
@@ -1079,15 +1083,17 @@ function desenharTuboCurvo3D(pontos3D, larguraBase) {
   ctxSorteio.restore();
 }
 
-/** Gera pontos 3D de uma curva Bézier simétrica ligando cada rolamento à base */
+/** Gera pontos 3D de uma curva simétrica entrando por cima no centro exato da espessura da base (z = 0) */
 function amostrarCurvaSuporte3D(lado) {
   const R = globoSorteio.raio;
   const xTopo = lado * (R + 28);
   const yTopo = 0;
-  const xCtrl = lado * (R + 18);
-  const yCtrl = R + 54;
+  // Ponto de controle levemente acima do topo da base (R + 34) para o tubo descer
+  // naturalmente para dentro do encaixe central sem cruzar pela frente da base!
+  const xCtrl = lado * (R + 14);
+  const yCtrl = R + 34;
   const xBase = lado * 86;
-  const yBase = R + 46;
+  const yBase = R + 44;
 
   const pontos = [];
   const passos = 24;
@@ -1101,22 +1107,22 @@ function amostrarCurvaSuporte3D(lado) {
   return pontos;
 }
 
-/** Desenha a base em 3D (bloco chanfrado metálico-bronze alinhado ao tiltY = -0.14) */
+/** Desenha a base em 3D com lateral direita visível (pouco iluminada) e encaixes no centro da espessura */
 function desenharBase3D() {
   const R = globoSorteio.raio;
   const yTopo = R + 44;
   const yFundo = R + 78;
   const meiaLarg = 136;
-  const meiaProf = 52;
+  const meiaProf = 62;
 
   const centroChao = projetarPonto3DEstrutura(0, yFundo + 8, 0);
   ctxSorteio.save();
   ctxSorteio.beginPath();
-  ctxSorteio.ellipse(centroChao.x, centroChao.y, 174, 21, 0, 0, Math.PI * 2);
+  ctxSorteio.ellipse(centroChao.x, centroChao.y, 178, 22, 0, 0, Math.PI * 2);
   ctxSorteio.fillStyle = 'rgba(0, 0, 0, 0.42)';
   ctxSorteio.fill();
 
-  const chanfro = 9;
+  const chanfro = 6;
   const tFL = projetarPonto3DEstrutura(-meiaLarg + chanfro, yTopo, meiaProf - chanfro);
   const tFR = projetarPonto3DEstrutura(meiaLarg - chanfro, yTopo, meiaProf - chanfro);
   const tBR = projetarPonto3DEstrutura(meiaLarg - chanfro, yTopo, -meiaProf + chanfro);
@@ -1127,7 +1133,7 @@ function desenharBase3D() {
   const bBR = projetarPonto3DEstrutura(meiaLarg, yFundo, -meiaProf);
   const bBL = projetarPonto3DEstrutura(-meiaLarg, yFundo, -meiaProf);
 
-  // Face lateral esquerda (visível naturalmente com tiltY = -0.14)
+  // Face lateral esquerda (caso fique visível)
   if (bBL.x < bFL.x || tBL.x < tFL.x) {
     const gradEsq = ctxSorteio.createLinearGradient(tBL.x, tBL.y, bFL.x, bFL.y);
     gradEsq.addColorStop(0, '#8f4905');
@@ -1135,13 +1141,12 @@ function desenharBase3D() {
     desenharFace3D([tBL, tFL, bFL, bBL], gradEsq, 'rgba(255, 224, 150, 0.16)', 1);
   }
 
-  // Face lateral direita (caso fique visível)
-  if (bBR.x > bFR.x || tBR.x > tFR.x) {
-    const gradDir = ctxSorteio.createLinearGradient(tFR.x, tFR.y, bBR.x, bBR.y);
-    gradDir.addColorStop(0, '#854304');
-    gradDir.addColorStop(1, '#4d2402');
-    desenharFace3D([tFR, tBR, bBR, bFR], gradDir, 'rgba(255, 224, 150, 0.16)', 1);
-  }
+  // Face lateral direita (visível e pouco iluminada em relação ao topo e à frente!)
+  const gradDir = ctxSorteio.createLinearGradient(tFR.x, tFR.y, bBR.x, bBR.y);
+  gradDir.addColorStop(0, '#6e3603');
+  gradDir.addColorStop(0.6, '#4d2402');
+  gradDir.addColorStop(1, '#331701');
+  desenharFace3D([tFR, tBR, bBR, bFR], gradDir, 'rgba(255, 220, 145, 0.18)', 1.1);
 
   // Face frontal principal da base
   const gradFrente = ctxSorteio.createLinearGradient(tFL.x, tFL.y, bFR.x, bFR.y);
@@ -1157,18 +1162,41 @@ function desenharBase3D() {
   gradTopo.addColorStop(1, '#ad6007');
   desenharFace3D([tBL, tBR, tFR, tFL], gradTopo, 'rgba(255, 248, 220, 0.45)', 1.3);
 
-  // Buchas metálicas onde os 2 suportes se fixam na base
+  // Furos/encaixes exatamente no MEIO da grossura da base (z = 0, y = yTopo)
   [-86, 86].forEach((xEncaixe) => {
-    const p = projetarPonto3DEstrutura(xEncaixe, yTopo + 2, 0);
+    const p = projetarPonto3DEstrutura(xEncaixe, yTopo, 0);
     ctxSorteio.beginPath();
-    ctxSorteio.ellipse(p.x, p.y, 15 * p.escala, 6 * p.escala, 0, 0, Math.PI * 2);
-    ctxSorteio.fillStyle = '#5c2d02';
+    ctxSorteio.ellipse(p.x, p.y, 13.5 * p.escala, 5.5 * p.escala, 0, 0, Math.PI * 2);
+    ctxSorteio.fillStyle = '#472102';
     ctxSorteio.fill();
-    ctxSorteio.strokeStyle = 'rgba(255, 232, 163, 0.55)';
-    ctxSorteio.lineWidth = 1.5;
+    ctxSorteio.strokeStyle = 'rgba(255, 232, 163, 0.52)';
+    ctxSorteio.lineWidth = 1.4;
     ctxSorteio.stroke();
   });
 
+  ctxSorteio.restore();
+}
+
+/** Desenha a borda frontal do colar de encaixe sobre a ponta da haste para parecer realmente embutida na base */
+function desenharColarEncaixeBase(lado) {
+  const R = globoSorteio.raio;
+  const p = projetarPonto3DEstrutura(lado * 86, R + 44, 0);
+  const rx = 13.5 * p.escala;
+  const ry = 5.5 * p.escala;
+
+  ctxSorteio.save();
+  ctxSorteio.beginPath();
+  ctxSorteio.ellipse(p.x, p.y, rx, ry, 0, 0, Math.PI);
+  ctxSorteio.strokeStyle = '#d48612';
+  ctxSorteio.lineWidth = 3.2;
+  ctxSorteio.lineCap = 'round';
+  ctxSorteio.stroke();
+
+  ctxSorteio.beginPath();
+  ctxSorteio.ellipse(p.x, p.y + 0.8, rx * 0.96, ry * 0.92, 0, 0.15, Math.PI - 0.15);
+  ctxSorteio.strokeStyle = 'rgba(255, 240, 195, 0.45)';
+  ctxSorteio.lineWidth = 1.2;
+  ctxSorteio.stroke();
   ctxSorteio.restore();
 }
 
@@ -1331,9 +1359,9 @@ function desenharCuboEixo3D(lado) {
 }
 
 /** Desenha um segmento metálico 3D cilíndrico entre dois pontos já projetados */
-function desenharSegmentoMetal3D(a, b, espessura) {
+function desenharSegmentoMetal3D(a, b, espessura, capInicio = 'round') {
   ctxSorteio.save();
-  ctxSorteio.lineCap = 'round';
+  ctxSorteio.lineCap = capInicio;
 
   ctxSorteio.beginPath();
   ctxSorteio.moveTo(a.x, a.y);
@@ -1350,8 +1378,8 @@ function desenharSegmentoMetal3D(a, b, espessura) {
   ctxSorteio.stroke();
 
   ctxSorteio.beginPath();
-  ctxSorteio.moveTo(a.x - 1, a.y - 1.4);
-  ctxSorteio.lineTo(b.x - 1, b.y - 1.4);
+  ctxSorteio.moveTo(a.x, a.y - 1.3);
+  ctxSorteio.lineTo(b.x, b.y - 1.3);
   ctxSorteio.strokeStyle = 'rgba(255, 248, 215, 0.65)';
   ctxSorteio.lineWidth = Math.max(1.6, espessura * 0.25);
   ctxSorteio.stroke();
@@ -1360,39 +1388,53 @@ function desenharSegmentoMetal3D(a, b, espessura) {
 }
 
 /**
- * Desenha a manivela inteira em 3D saindo exatamente do CENTRO da bucha na face
- * externa (+X) do mancal direito, com proporção compacta e pegador cilíndrico
- * vermelho projetado com anéis 3D reais (mesma perspectiva lateralizada da estrutura).
+ * Desenha a manivela inteira em 3D saindo de DENTRO da bucha central na face
+ * externa (+X) do mancal direito, sem sobrepor a lateral do rolamento:
+ * - Usa lineCap 'butt' no eixo de saída p0->p1 para não vazar para cima do cilindro!
+ * - Cotovelo esférico metálico em p1 mantém a junção sólida em qualquer ângulo de giro.
  */
 function desenharManivela3D() {
   const R = globoSorteio.raio;
-  const xCentroBucha = R + 34.5; // Encaixe exato no centro da bucha da face externa (R + 28 + 7.5)
+  const xFaceBucha = R + 35.5; // Centro exato da bucha na face externa do rolamento (R + 28 + 7.5)
   const ang = globoSorteio.angulo;
 
-  // Proporções compactas e harmônicas (evita manivela excessivamente lateralizada)
-  const xBraco = xCentroBucha + 13;
+  const xBraco = xFaceBucha + 15;
   const xInicioPegador = xBraco + 5;
   const xFimPegador = xInicioPegador + 44;
   const raioBraco = -52;
 
-  const p0 = projetarPontoGloboSorteio(xCentroBucha, 0, 0, ang);
+  const p0 = projetarPontoGloboSorteio(xFaceBucha, 0, 0, ang);
   const p1 = projetarPontoGloboSorteio(xBraco, 0, 0, ang);
   const p2 = projetarPontoGloboSorteio(xBraco, raioBraco, 0, ang);
   const p3 = projetarPontoGloboSorteio(xInicioPegador, raioBraco, 0, ang);
 
-  const espMetal = 6.5 * p1.escala;
+  const espMetal = 6.2 * p1.escala;
+
+  const desenharCotoveloP1 = () => {
+    const r = (espMetal + 2.2) * 0.55;
+    const grad = ctxSorteio.createRadialGradient(p1.x - r * 0.3, p1.y - r * 0.3, r * 0.1, p1.x, p1.y, r);
+    grad.addColorStop(0, '#fff5c0');
+    grad.addColorStop(0.55, '#e09618');
+    grad.addColorStop(1, '#5a2b03');
+    ctxSorteio.beginPath();
+    ctxSorteio.arc(p1.x, p1.y, r, 0, Math.PI * 2);
+    ctxSorteio.fillStyle = grad;
+    ctxSorteio.fill();
+  };
 
   // Ordem de profundidade real entre o eixo (p0->p1) e o braço radial (p1->p2)
   const bracoNaFrente = p2.z >= p1.z;
 
   if (!bracoNaFrente) {
-    desenharSegmentoMetal3D(p1, p2, espMetal);
-    desenharSegmentoMetal3D(p2, p3, espMetal * 0.9);
-    desenharSegmentoMetal3D(p0, p1, espMetal);
+    desenharSegmentoMetal3D(p1, p2, espMetal, 'round');
+    desenharSegmentoMetal3D(p2, p3, espMetal * 0.9, 'round');
+    desenharSegmentoMetal3D(p0, p1, espMetal, 'butt');
+    desenharCotoveloP1();
   } else {
-    desenharSegmentoMetal3D(p0, p1, espMetal);
-    desenharSegmentoMetal3D(p1, p2, espMetal);
-    desenharSegmentoMetal3D(p2, p3, espMetal * 0.9);
+    desenharSegmentoMetal3D(p0, p1, espMetal, 'butt');
+    desenharCotoveloP1();
+    desenharSegmentoMetal3D(p1, p2, espMetal, 'round');
+    desenharSegmentoMetal3D(p2, p3, espMetal * 0.9, 'round');
   }
 
   // Pegador cilíndrico vermelho projetado em 3D real (mesma técnica dos rolamentos!)
@@ -1772,8 +1814,9 @@ function desenharGloboSorteio(agora) {
   // 1. Base 3D chanfrada com sombra
   desenharBase3D();
 
-  // 2. Braço esquerdo e mancal esquerdo (mais distantes em Z)
+  // 2. Braço esquerdo, colar do encaixe na base e mancal esquerdo (mais distantes em Z)
   desenharTuboCurvo3D(amostrarCurvaSuporte3D(-1), 10);
+  desenharColarEncaixeBase(-1);
   desenharCuboEixo3D(-1);
 
   // 3. Fundo sutil interno da esfera + hastes traseiras
@@ -1790,8 +1833,9 @@ function desenharGloboSorteio(agora) {
   // 5. Hastes frontais do globo (passam por cima das bolinhas)
   desenharHastesGloboSorteio(true);
 
-  // 6. Braço direito, mancal direito e manivela (sempre conectada à face externa do mancal!)
+  // 6. Braço direito, colar do encaixe na base, mancal direito e manivela
   desenharTuboCurvo3D(amostrarCurvaSuporte3D(1), 10.5);
+  desenharColarEncaixeBase(1);
   desenharCuboEixo3D(1);
   desenharManivela3D();
 }
