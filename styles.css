@@ -1,10 +1,16 @@
 /* ============================================================================
-   BINGO MAK — FOLHA DE ESTILOS PRINCIPAL (styles.css)
+   JOGOS MAK — FOLHA DE ESTILOS PRINCIPAL (styles.css)
    ----------------------------------------------------------------------------
    GUIA DE ESTUDOS E PERSONALIZAÇÃO RÁPIDA:
    Todas as variáveis de CORES, FONTES, TAMANHOS e ANIMAÇÕES estão agrupadas
    no bloco ":root" abaixo. Altere qualquer valor aqui para customizar o site
    inteiro de uma só vez.
+
+   MODOS DE TEMA SUPORTADOS:
+   - Padrão ("Bingo Repaginado"): fundo azul escuro com bolhas "lanterna de lava"
+     e detalhes em dourado/âmbar.
+   - "Amigo da Onça" (body.tema-onca): estética minimalista creme (#f4f2e6) com
+     elementos em preto/grafite, vegetação inferior, galho curvo e animações.
    ============================================================================ */
 
 :root {
@@ -78,7 +84,8 @@
   /* --------------------------------------------------------------------------
      8. TEMPOS DE ANIMAÇÃO (em segundos)
      -------------------------------------------------------------------------- */
-  --tempo-fade-nome: 0.65s;             /* Velocidade com que cada nome surge devagar */
+  --tempo-fade-nome: 0.45s;             /* Velocidade do fade de transparência ao reordenar A–Z */
+  --tempo-surgir-novo-nome: 0.5s;       /* Velocidade do novo card crescendo do centro (meio segundo) */
   --tempo-fade-sorteado: 0.55s;         /* Velocidade do nome sumindo de "Sorteado da Vez" */
   --transicao-padrao: 0.22s ease;       /* Hover suave em botões e bordas */
 
@@ -912,7 +919,7 @@ video::-webkit-media-controls-panel {
   align-content: start;
   max-height: 460px;
   overflow-y: auto;
-  padding-right: 0.4rem;
+  padding: 2px 0.4rem 2px 0;
 }
 
 /* Barra de rolagem branca limpa (fiel ao mockup) */
@@ -936,7 +943,7 @@ video::-webkit-media-controls-panel {
   font-size: 0.92rem;
 }
 
-/* Card individual de cada nome na lista de sorteáveis */
+/* Card individual de cada nome na lista de sorteáveis (mantém-se imóvel) */
 .item-sorteavel {
   display: flex;
   align-items: center;
@@ -947,8 +954,9 @@ video::-webkit-media-controls-panel {
   border: 1.5px solid var(--cor-amarelo-ouro);
   background: rgba(15, 21, 31, 0.78);
   color: var(--cor-texto-principal);
+  transform-origin: center center;
   transition: border-color var(--transicao-padrao), background-color var(--transicao-padrao),
-    opacity 0.35s ease, transform 0.35s ease;
+    opacity 0.35s ease;
 }
 
 .item-sorteavel:hover {
@@ -956,26 +964,39 @@ video::-webkit-media-controls-panel {
   background: rgba(34, 148, 230, 0.1);
 }
 
-/* Animação lenta: nome surge como se deixasse de ser transparente */
-.item-sorteavel.entrando {
-  animation: revelarTransparente var(--tempo-fade-nome) ease forwards;
+/* Novo nome adicionado: cresce a partir do centro de seu espaço em 0,5s sem levantar */
+.item-sorteavel.entrando-novo {
+  animation: surgirDoCentro var(--tempo-surgir-novo-nome) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes revelarTransparente {
+@keyframes surgirDoCentro {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: scale(0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: scale(1);
   }
 }
 
-/* Usado na ordenação alfabética: todos somem antes de reaparecer ordenados */
+/* Reordenação alfabética: todos ressurgem apenas deixando de ser transparentes */
+.item-sorteavel.reaparecendo-fade {
+  animation: revelarApenasOpacidade var(--tempo-fade-nome) ease both;
+}
+
+@keyframes revelarApenasOpacidade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Usado na ordenação alfabética: todos somem apenas por transparência, imóveis */
 .lista-sorteaveis.ocultando .item-sorteavel {
   opacity: 0;
-  transform: scale(0.97);
 }
 
 .item-sorteavel-texto {

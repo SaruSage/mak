@@ -1,16 +1,27 @@
 /* ============================================================================
-   BINGO MAK — LÓGICA PRINCIPAL E ANIMAÇÕES (script.js)
+   JOGOS MAK — LÓGICA PRINCIPAL, ANIMAÇÕES E FIREBASE (script.js)
    ----------------------------------------------------------------------------
-   GUIA DE ESTUDOS (SEÇÕES DO ARQUIVO):
-   1. Configurações gerais (duração de 4s, tempo do relógio 18s, cores)
-   2. Referências do DOM (elementos HTML das 4 telas e menu lateral)
-   3. Estado global do aplicativo
-   4. Navegação entre telas + Menu Lateral (sem ação em Tema e Configurações)
-   5. Tela 1: Globo de hastes girando na entrada
-   6. Tela 2: Cadastro via Enter, Fade-in, Ordenação A–Z, Onda Sonora e QR Code
-   7. Tela 3: Sorteio sem repetição (Fisher-Yates), Globo 3D + Manivela +
-      Bolinhas fidedignas, Fluxo "Sorteado da Vez" -> "Sorteados" e Relógio 18s
-   8. Tela 4: Conferência de inscritos aberta via QR Code (#lista=...)
+   GUIA DE ESTUDOS — MAPA DAS SEÇÕES DO ARQUIVO:
+   1.   Configurações gerais, chaves de localStorage e constantes padrão
+   2.   Referências ao DOM (todas as 5 telas, menu lateral, vídeos e controles)
+   3.   Estado global do aplicativo (tela, tema, participantes, sorteio e timers)
+   4.   Navegação entre telas, Menu Lateral (Drawer) e Seletor de Tema
+        ("Bingo Repaginado" × "Amigo da Onça") + <meta theme-color> dinâmico
+   5.   Tela 1 (Entrada): Globo 3D de hastes girando em Canvas HiDPI
+   6.   Tela 2 (Organização): Cadastro via Enter, Animação do centro (0,5s),
+        Ordenação A–Z (fade), Onda Sonora, QR Code e Firebase Realtime Database
+   6.5  Tela 4 (Conferência de Inscritos): Lista ao vivo (#sala=...) ou offline
+        (#lista=...), busca sem acentos, ordenação A–Z e sincronização de tema
+   7.   Tela 3 (Bingo Repaginado): Fisher-Yates, Globo 3D + Base/Manivela 3D +
+        Física de bolinhas fidedignas 1:1 e histórico "Sorteado da Vez"
+   7.5  Tela 3 (Amigo da Onça): Travessia exponencial (5× curto + 1× longo),
+        Cenário de plantas (entrada + cross-fade + reverso), Limpeza alternada
+        (Pata em meia-lua / Mordida), Salto final (1,5s) e Histórico deslizante
+   8.   Cronômetro circular (Bingo), Tela 5 (Configurações), Tela Cheia (Mobile),
+        Atalhos de teclado (Espaço / Enter / Delete / Escape) e bloqueio de
+        menu de contexto sobre vídeos
+   9.   Loop principal de animação (60 FPS com economia quando a aba está oculta)
+        e inicialização do aplicativo
    ============================================================================ */
 
 // ============================================================================
@@ -266,6 +277,14 @@ elMenuReiniciarSorteio.addEventListener('click', () => {
 /** Volta à tela inicial, apaga todos os nomes cadastrados e reseta o sorteio */
 function sairEZerarTudo() {
   cancelarRelogioSeAtivo();
+  encerrarEscutaSalaAoVivo();
+
+  // Remove a sala antiga do Firebase e cria uma nova ANTES de re-renderizar a lista vazia
+  if (firebaseDB && salaAtualId) {
+    firebaseDB.ref(`salas/${salaAtualId}`).remove().catch(() => {});
+    gerarNovaSalaFirebase();
+    ultimoTextoQRCode = '';
+  }
 
   estado.participantes = [];
   estado.disponiveis = [];
@@ -274,7 +293,7 @@ function sairEZerarTudo() {
   estado.contadorOrdem = 0;
   estado.girando = false;
 
-  // Limpa Tela 2 (Organização)
+  // Limpa Tela 2 (Organização) e gera o QR Code já apontando para a nova sala
   elInputNome.value = '';
   elAvisoCadastro.textContent = '';
   renderizarListaSorteaveis(false, -1);
@@ -294,13 +313,7 @@ function sairEZerarTudo() {
   renderizarHistoricoSorteados();
   atualizarControlesSorteio();
 
-  // Remove eventual hash #lista=... ou #sala=... da URL e gera nova sala no Firebase
-  if (firebaseDB && salaAtualId) {
-    firebaseDB.ref(`salas/${salaAtualId}`).remove().catch(() => {});
-    gerarNovaSalaFirebase();
-    ultimoTextoQRCode = '';
-    atualizarQRCode();
-  }
+  // Remove eventual hash #lista=... ou #sala=... da URL
   if (window.location.hash) {
     history.replaceState(null, '', window.location.pathname + window.location.search);
   }
@@ -327,6 +340,12 @@ function aplicarTema(novoTema, salvar = true) {
   document.documentElement.classList.toggle('tema-onca-ativo', ehOnca);
   elPalcoAmigoOnca.setAttribute('aria-hidden', String(!ehOnca));
   elBadgeTemaAtual.textContent = ehOnca ? 'Onça' : 'Bingo';
+
+  // Atualiza a cor da barra superior do navegador no celular (Android/iOS)
+  const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+  if (metaThemeColor) {
+    metaThemeColor.setAttribute('content', ehOnca ? '#f4f2e6' : '#0d121a');
+  }
 
   elOpcoesTema.forEach((btn) => {
     btn.classList.toggle('ativo', btn.dataset.tema === temaValido);
@@ -499,6 +518,8 @@ let firebaseDB = null;
 let salaAtualId = null;
 let refEscutaSala = null;
 let ultimoTextoQRCode = '';
+// Evita criar salas vazias "fantasma" no Firebase quando alguém apenas escaneia o QR Code
+let modoVisualizacaoPublica = false;
 
 function gerarCodigoSala() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -555,7 +576,7 @@ function inicializarFirebase() {
 
 /** Envia a lista atual de participantes e o tema ativo para o Firebase Realtime Database */
 function sincronizarListaFirebase() {
-  if (!firebaseDB || !salaAtualId) return;
+  if (!firebaseDB || !salaAtualId || modoVisualizacaoPublica) return;
 
   firebaseDB
     .ref(`salas/${salaAtualId}`)
@@ -670,16 +691,18 @@ function renderizarListaSorteaveis(animarTodos = false, indiceNovo = -1) {
     return;
   }
 
+  // Usa DocumentFragment para inserir todos os cards de uma só vez (evita múltiplos reflows)
+  const fragmento = document.createDocumentFragment();
   estado.participantes.forEach((nome, idx) => {
     const card = document.createElement('div');
     card.className = 'item-sorteavel';
 
-    if (animarTodos || idx === indiceNovo) {
-      card.classList.add('entrando');
-      if (animarTodos) {
-        // Pequeno atraso em cascata ao reaparecer ordenado
-        card.style.animationDelay = `${Math.min(idx * 35, 350)}ms`;
-      }
+    if (animarTodos) {
+      // Reordenação alfabética: todos ressurgem apenas por transparência (imóveis)
+      card.classList.add('reaparecendo-fade');
+    } else if (idx === indiceNovo) {
+      // Novo nome adicionado: cresce a partir do centro de seu espaço em 0,5s
+      card.classList.add('entrando-novo');
     }
 
     const spanTexto = document.createElement('span');
@@ -698,8 +721,9 @@ function renderizarListaSorteaveis(animarTodos = false, indiceNovo = -1) {
     });
 
     card.append(spanTexto, btnRemover);
-    elListaSorteaveis.appendChild(card);
+    fragmento.appendChild(card);
   });
+  elListaSorteaveis.appendChild(fragmento);
 
   atualizarBotaoIniciarOnda();
   sincronizarListaFirebase();
@@ -817,11 +841,13 @@ function renderizarListaInscritosPublica() {
     return;
   }
 
+  const fragmento = document.createDocumentFragment();
   exibidos.forEach((nome) => {
     const li = document.createElement('li');
     li.textContent = nome;
-    elUlInscritos.appendChild(li);
+    fragmento.appendChild(li);
   });
+  elUlInscritos.appendChild(fragmento);
 }
 
 function abrirPaginaInscritos(lista) {
@@ -858,16 +884,24 @@ function abrirSalaAoVivo(salaId) {
   elUlInscritos.innerHTML = '<li>Carregando lista...</li>';
 
   refEscutaSala = firebaseDB.ref(`salas/${salaId}`);
-  refEscutaSala.on('value', (snapshot) => {
-    const dados = snapshot.val();
-    const lista = Array.isArray(dados?.participantes) ? dados.participantes : [];
-    // Acompanha automaticamente o tema atual da plataforma ("padrao" Bingo vs "onca")
-    if (dados?.tema === 'onca' || dados?.tema === 'padrao') {
-      aplicarTema(dados.tema, false);
+  refEscutaSala.on(
+    'value',
+    (snapshot) => {
+      const dados = snapshot.val();
+      const lista = Array.isArray(dados?.participantes) ? dados.participantes : [];
+      // Acompanha automaticamente o tema atual da plataforma ("padrao" Bingo vs "onca")
+      if (dados?.tema === 'onca' || dados?.tema === 'padrao') {
+        aplicarTema(dados.tema, false);
+      }
+      inscritosBase = lista;
+      renderizarListaInscritosPublica();
+    },
+    () => {
+      elSubtituloInscritos.textContent = 'Não foi possível conectar à sala.';
+      elUlInscritos.innerHTML =
+        '<li>Verifique sua conexão com a internet ou as regras do Firebase.</li>';
     }
-    inscritosBase = lista;
-    renderizarListaInscritosPublica();
-  });
+  );
 }
 
 elInputBuscaInscritos.addEventListener('input', renderizarListaInscritosPublica);
@@ -896,6 +930,7 @@ elQrcodeBox.addEventListener('keydown', (e) => {
 
 elBtnVoltarInscritos.addEventListener('click', () => {
   encerrarEscutaSalaAoVivo();
+  modoVisualizacaoPublica = false;
   // Limpa o hash #lista=... ou #sala=... se tiver vindo por URL compartilhada
   if (window.location.hash.startsWith('#lista=') || window.location.hash.startsWith('#sala=')) {
     history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -3262,7 +3297,13 @@ document.addEventListener('webkitfullscreenchange', atualizarVisualBotaoTelaChei
 // - Espaço (Bingo com cronômetro ativo): pausa e despausa a contagem.
 // ============================================================================
 document.addEventListener('keydown', (evento) => {
-  // Só atua na tela de sorteio e quando o menu lateral está fechado
+  // Tecla Escape fecha o menu lateral em qualquer tela
+  if (evento.key === 'Escape' && elMenuLateral.classList.contains('aberto')) {
+    fecharMenuLateral();
+    return;
+  }
+
+  // Só atua com os atalhos de sorteio na tela de sorteio e com o menu fechado
   if (estado.telaAtual !== 'sorteio') return;
   if (elMenuLateral.classList.contains('aberto')) return;
 
@@ -3291,6 +3332,9 @@ document.addEventListener('keydown', (evento) => {
         !evento.repeat &&
         !estado.oncaAnimando &&
         !oncaAnim.ativo &&
+        !pataSwipe.ativo &&
+        !mordidaSwipe.ativo &&
+        !oncaSaltoAtivo &&
         !elBtnSortearOnca.disabled
       ) {
         iniciarSorteioOnca();
@@ -3335,22 +3379,30 @@ document.addEventListener('contextmenu', (evento) => {
 // 9. LOOP PRINCIPAL DE ANIMAÇÃO (60FPS) E INICIALIZAÇÃO DO APP
 // ============================================================================
 function loopPrincipal(agora) {
-  if (estado.telaAtual === 'entrada') {
-    desenharGloboEntrada();
-  } else if (estado.telaAtual === 'sorteio') {
-    if (estado.temaAtual === 'onca') {
-      atualizarAnimacaoOnca(agora);
-      atualizarReversoPlantas(agora);
-      atualizarPawSwipe(agora);
-      atualizarMordidaSwipe(agora);
-    } else {
-      desenharGloboSorteio(agora);
+  // Economiza CPU/GPU quando a aba do navegador está em segundo plano
+  if (!document.hidden) {
+    if (estado.telaAtual === 'entrada') {
+      desenharGloboEntrada();
+    } else if (estado.telaAtual === 'sorteio') {
+      if (estado.temaAtual === 'onca') {
+        atualizarAnimacaoOnca(agora);
+        atualizarReversoPlantas(agora);
+        atualizarPawSwipe(agora);
+        atualizarMordidaSwipe(agora);
+      } else {
+        desenharGloboSorteio(agora);
+      }
     }
   }
   requestAnimationFrame(loopPrincipal);
 }
 
 function inicializarApp() {
+  // Detecta antes de sincronizar se o acesso veio de um QR Code público (#sala= ou #lista=)
+  const hashInicial = window.location.hash;
+  modoVisualizacaoPublica =
+    hashInicial.startsWith('#sala=') || hashInicial.startsWith('#lista=');
+
   inicializarFirebase();
   carregarConfiguracoesSalvas();
   carregarTemaSalvo();
@@ -3359,20 +3411,25 @@ function inicializarApp() {
   configurarCanvasHiDPI(canvasEntrada, ctxEntrada, 620, 290);
   configurarCanvasHiDPI(canvasSorteio, ctxSorteio, 720, 600);
 
+  // Debounce de 120ms no resize para evitar realocar buffers dos canvas a cada pixel arrastado
+  let timerResize = null;
   window.addEventListener('resize', () => {
-    configurarCanvasHiDPI(canvasEntrada, ctxEntrada, 620, 290);
-    configurarCanvasHiDPI(canvasSorteio, ctxSorteio, 720, 600);
+    if (timerResize) clearTimeout(timerResize);
+    timerResize = setTimeout(() => {
+      configurarCanvasHiDPI(canvasEntrada, ctxEntrada, 620, 290);
+      configurarCanvasHiDPI(canvasSorteio, ctxSorteio, 720, 600);
+    }, 120);
   });
 
   // Renderiza estado inicial da Tela 2 (vazia, botão INICIAR parado até o 1º nome)
   renderizarListaSorteaveis(false, -1);
 
   // Verifica se a pessoa chegou escaneando o QR Code (#sala=... ao vivo OU #lista=... offline)
-  if (window.location.hash.startsWith('#sala=')) {
-    const salaId = window.location.hash.slice('#sala='.length).trim();
+  if (hashInicial.startsWith('#sala=')) {
+    const salaId = hashInicial.slice('#sala='.length).trim();
     abrirSalaAoVivo(salaId);
-  } else if (window.location.hash.startsWith('#lista=')) {
-    const codigo = window.location.hash.slice('#lista='.length);
+  } else if (hashInicial.startsWith('#lista=')) {
+    const codigo = hashInicial.slice('#lista='.length);
     const inscritos = decodificarListaDaURL(codigo);
     abrirPaginaInscritos(inscritos);
   } else {
