@@ -116,6 +116,21 @@ body {
   overflow-x: hidden;
 }
 
+/* Impede qualquer clique, toque ou menu nativo do navegador sobre os vídeos decorativos */
+video {
+  pointer-events: none !important;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+video::-webkit-media-controls,
+video::-webkit-media-controls-enclosure,
+video::-webkit-media-controls-panel {
+  display: none !important;
+  opacity: 0 !important;
+}
+
 /* ============================================================================
    FUNDO ANIMADO — "LANTERNA DE LAVA" EM TONS DE AZUL ESCURO COM BLUR
    Três manchas suaves desfocadas flutuam lentamente pelo fundo da tela.
@@ -1605,6 +1620,103 @@ body {
   letter-spacing: 0.04em;
 }
 
+.inscritos-cabecalho {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.inscritos-titulo-linha {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+/* Selo pulsante "Ao vivo" exibido quando conectado ao Firebase Realtime Database */
+.badge-ao-vivo {
+  display: none;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #10b981;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+}
+
+.badge-ao-vivo.ativo {
+  display: inline-flex;
+}
+
+.ponto-ao-vivo {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  animation: pulsarAoVivo 1.6s ease-in-out infinite;
+}
+
+@keyframes pulsarAoVivo {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.35; transform: scale(0.8); }
+}
+
+.btn-ordenar-inscritos {
+  background: rgba(245, 200, 22, 0.14);
+  border: 1.5px solid rgba(245, 200, 22, 0.55);
+  color: var(--cor-amarelo-ouro);
+  font-family: var(--fonte-principal);
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 0.5rem 0.95rem;
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--transicao-padrao), color var(--transicao-padrao),
+    border-color var(--transicao-padrao);
+}
+
+.btn-ordenar-inscritos:hover,
+.btn-ordenar-inscritos.ativo {
+  background: var(--cor-amarelo-ouro);
+  color: #14181f;
+  border-color: var(--cor-amarelo-ouro);
+}
+
+.inscritos-busca-wrap {
+  margin-top: 1rem;
+}
+
+.input-busca-inscritos {
+  width: 100%;
+  height: 46px;
+  padding: 0 1rem;
+  border-radius: 10px;
+  border: 1.5px solid var(--cor-borda-sutil);
+  background: var(--cor-input-fundo);
+  color: var(--cor-texto-principal);
+  font-family: var(--fonte-principal);
+  font-size: 0.95rem;
+  transition: border-color var(--transicao-padrao), box-shadow var(--transicao-padrao);
+}
+
+.input-busca-inscritos:focus {
+  outline: none;
+  border-color: var(--cor-amarelo-ouro);
+  box-shadow: 0 0 0 3px rgba(245, 200, 22, 0.18);
+}
+
+.input-busca-inscritos::placeholder {
+  color: var(--cor-texto-secundario);
+}
+
 .subtitulo-inscritos {
   margin-top: 0.25rem;
   font-size: 0.88rem;
@@ -2307,15 +2419,30 @@ body.tema-onca .linha-amarela {
   opacity: 0.18;
 }
 
-body.tema-onca .input-nome {
+body.tema-onca .input-nome,
+body.tema-onca .input-busca-inscritos {
   background: var(--cor-fundo-onca);
   border-color: rgba(20, 24, 31, 0.28);
   color: #14181f;
 }
 
-body.tema-onca .input-nome:focus {
+body.tema-onca .input-nome:focus,
+body.tema-onca .input-busca-inscritos:focus {
   border-color: #14181f;
   box-shadow: 0 0 0 3px rgba(20, 24, 31, 0.1);
+}
+
+body.tema-onca .btn-ordenar-inscritos {
+  background: transparent;
+  border-color: rgba(20, 24, 31, 0.32);
+  color: #14181f;
+}
+
+body.tema-onca .btn-ordenar-inscritos:hover,
+body.tema-onca .btn-ordenar-inscritos.ativo {
+  background: #14181f;
+  border-color: #14181f;
+  color: var(--cor-fundo-onca);
 }
 
 body.tema-onca .input-nome::placeholder,
@@ -2467,56 +2594,74 @@ body.tema-onca .tela-sorteio .indicador-restantes {
 
 /* ============================================================================
    LISTA MINIMALISTA DE JÁ SORTEADOS (CANTO ESQUERDO, MEIO DA ALTURA DA TELA)
-   - Sem balões, sem caixas, sem barra de rolagem (apenas as palavras no fundo)
-   - Mostra até 4 nomes: os 3 mais acima maiores e o 4º (mais antigo) menor;
-     ao chegar ao fim da lista, mostra apenas os 3 últimos todos maiores!
+   - Fonte 2x maior, sem balões, sem caixas, sem barra de rolagem
+   - Trilho deslizante (.onca-hist-track) com transição fluida ao rolar p/ cima/baixo
+   - Mostra 4 nomes: 3 maiores + 1 menor embaixo; ao chegar ao fim da lista,
+     o nome mais acima dos 4 fica menor (indicando continuação acima) e os 3
+     de baixo ficam maiores!
    ============================================================================ */
 .onca-historico-lista {
+  --altura-item-hist-onca: clamp(54px, 5.2vw, 76px);
   position: fixed;
   left: clamp(1.5rem, 3.6vw, 3.4rem);
-  top: 50vh;
+  top: 41vh;
   transform: translateY(-50%);
   z-index: 7;
-  width: min(280px, 34vw);
-  min-height: 190px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.55rem;
+  width: min(460px, 42vw);
+  height: calc(var(--altura-item-hist-onca) * 4);
   user-select: none;
   overflow: hidden;
-  scrollbar-width: none; /* Oculta barra de rolagem no Firefox */
+  scrollbar-width: none;
 }
 
 .onca-historico-lista::-webkit-scrollbar {
-  display: none; /* Oculta barra de rolagem no Chrome/Edge/Safari */
+  display: none;
+}
+
+/* Trilho interno que desliza suavemente com a roda do mouse / toque */
+.onca-hist-track {
+  display: flex;
+  flex-direction: column;
+  transform: translateY(calc(-1 * var(--scroll-offset, 0) * var(--altura-item-hist-onca)));
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
 .onca-hist-item {
+  height: var(--altura-item-hist-onca);
+  display: flex;
+  align-items: center;
   font-family: var(--fonte-destaque);
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: #14181f;
-  line-height: 1.15;
+  line-height: 1.08;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   transform-origin: left center;
-  transition: font-size 0.45s ease, opacity 0.45s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: font-size 0.42s ease, opacity 0.42s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Os 3 nomes mais acima: ligeiramente maiores e bem presentes */
+/* Os 3 nomes principais em destaque: 2x maiores */
 .onca-hist-item.onca-hist-maior {
-  font-size: clamp(1.15rem, 1.8vw, 1.55rem);
+  font-size: clamp(2.1rem, 3.5vw, 3.1rem);
   font-weight: 700;
   opacity: 0.92;
 }
 
-/* O 4º nome (mais antigo abaixo): ligeiramente menor e mais suave */
+/* O 4º nome (mais antigo embaixo, ou o mais acima quando chega ao fim da lista): menor e mais suave */
 .onca-hist-item.onca-hist-menor {
-  font-size: clamp(0.88rem, 1.25vw, 1.08rem);
+  font-size: clamp(1.45rem, 2.25vw, 2rem);
   font-weight: 500;
-  opacity: 0.48;
+  opacity: 0.46;
+}
+
+/* Itens fora da janela de 4 nomes ficam invisíveis enquanto deslizam */
+.onca-hist-item.onca-hist-oculto {
+  font-size: clamp(1.2rem, 1.8vw, 1.6rem);
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* Animação delicada de 1 segundo para o novo nome surgindo acima */
@@ -2532,7 +2677,7 @@ body.tema-onca .tela-sorteio .indicador-restantes {
 @keyframes surgirNomeHistoricoOnca {
   0% {
     opacity: 0;
-    transform: translateY(-14px);
+    transform: translateY(-20px);
   }
   100% {
     opacity: 0.92;
@@ -2542,7 +2687,7 @@ body.tema-onca .tela-sorteio .indicador-restantes {
 
 @keyframes deslocarBaixoHistoricoOnca {
   0% {
-    transform: translateY(-24px);
+    transform: translateY(calc(-1 * var(--altura-item-hist-onca)));
   }
   100% {
     transform: translateY(0);

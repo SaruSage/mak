@@ -85,6 +85,7 @@ const elBtnOrdenarAlfabetica = document.getElementById('btn-ordenar-alfabetica')
 const elBtnIrSorteio = document.getElementById('btn-ir-sorteio');
 const elQrcodeBox = document.getElementById('qrcode-box');
 const elQrcodeAlvo = document.getElementById('qrcode-alvo');
+const elQrcodeDica = document.getElementById('qrcode-dica');
 
 // Tela 3 (Sorteio)
 const elBtnCronometro = document.getElementById('btn-cronometro');
@@ -142,6 +143,9 @@ const elRelogioUnidade = document.getElementById('relogio-unidade');
 const elBtnVoltarInscritos = document.getElementById('btn-voltar-inscritos');
 const elSubtituloInscritos = document.getElementById('subtitulo-inscritos');
 const elUlInscritos = document.getElementById('ul-inscritos');
+const elInputBuscaInscritos = document.getElementById('input-busca-inscritos');
+const elBtnOrdenarInscritos = document.getElementById('btn-ordenar-inscritos');
+const elBadgeAoVivoInscritos = document.getElementById('badge-ao-vivo-inscritos');
 
 // Tela 5 (Configurações)
 const elBtnVoltarConfig = document.getElementById('btn-voltar-config');
@@ -291,7 +295,13 @@ function sairEZerarTudo() {
   renderizarHistoricoSorteados();
   atualizarControlesSorteio();
 
-  // Remove eventual hash #lista=... da URL e retorna à tela inicial
+  // Remove eventual hash #lista=... ou #sala=... da URL e gera nova sala no Firebase
+  if (firebaseDB && salaAtualId) {
+    firebaseDB.ref(`salas/${salaAtualId}`).remove().catch(() => {});
+    gerarNovaSalaFirebase();
+    ultimoTextoQRCode = '';
+    atualizarQRCode();
+  }
   if (window.location.hash) {
     history.replaceState(null, '', window.location.pathname + window.location.search);
   }
@@ -481,10 +491,91 @@ elBtnEntradaIniciar.addEventListener('click', () => {
 });
 
 // ============================================================================
-// 6. TELA 2 — ORGANIZAÇÃO DO SORTEIO (ENTER, FADE, A–Z, ONDA SONORA, QR CODE)
+// 6. TELA 2 — ORGANIZAÇÃO DO SORTEIO + FIREBASE REALTIME DATABASE (AO VIVO)
 // ============================================================================
+const CHAVE_SESSION_SALA = 'jogos_mak_sala_v1';
+let firebaseDB = null;
+let salaAtualId = null;
+let refEscutaSala = null;
+let ultimoTextoQRCode = '';
 
-/** Codifica a lista de participantes em Base64 UTF-8 seguro para URL (#lista=...) */
+function gerarCodigoSala() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let cod = 'MAK-';
+  for (let i = 0; i < 4; i++) {
+    cod += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return cod;
+}
+
+function gerarNovaSalaFirebase() {
+  salaAtualId = gerarCodigoSala();
+  try {
+    sessionStorage.setItem(CHAVE_SESSION_SALA, salaAtualId);
+  } catch {
+    // Ignora em modo privado
+  }
+  return salaAtualId;
+}
+
+/** Inicializa o Firebase Realtime Database se firebase-config.js estiver preenchido */
+function inicializarFirebase() {
+  const cfg = window.FIREBASE_CONFIG_MAK;
+  const configurado =
+    cfg &&
+    typeof window.firebase !== 'undefined' &&
+    cfg.databaseURL &&
+    cfg.databaseURL !== 'COLE_AQUI' &&
+    cfg.apiKey &&
+    cfg.apiKey !== 'COLE_AQUI';
+
+  if (!configurado) {
+    firebaseDB = null;
+    return;
+  }
+
+  try {
+    if (!window.firebase.apps || window.firebase.apps.length === 0) {
+      window.firebase.initializeApp(cfg);
+    }
+    firebaseDB = window.firebase.database();
+
+    // Recupera ou cria o código fixo da sala desta sessão
+    try {
+      const salva = sessionStorage.getItem(CHAVE_SESSION_SALA);
+      salaAtualId = salva || gerarNovaSalaFirebase();
+    } catch {
+      salaAtualId = gerarCodigoSala();
+    }
+  } catch {
+    firebaseDB = null;
+  }
+}
+
+/** Envia a lista atual de participantes para o Firebase Realtime Database */
+function sincronizarListaFirebase() {
+  if (!firebaseDB || !salaAtualId) return;
+
+  firebaseDB
+    .ref(`salas/${salaAtualId}`)
+    .set({
+      participantes: estado.participantes,
+      atualizadoEm: Date.now(),
+    })
+    .catch(() => {
+      // Silencioso caso fique temporariamente offline
+    });
+}
+
+function encerrarEscutaSalaAoVivo() {
+  if (refEscutaSala) {
+    refEscutaSala.off();
+    refEscutaSala = null;
+  }
+  elBadgeAoVivoInscritos.classList.remove('ativo');
+}
+
+/** Codifica a lista de participantes em Base64 UTF-8 seguro para URL (modo offline #lista=...) */
 function codificarListaParaURL(lista) {
   const json = JSON.stringify(lista);
   const bytes = new TextEncoder().encode(json);
@@ -495,7 +586,7 @@ function codificarListaParaURL(lista) {
   return btoa(binario).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-/** Decodifica o parâmetro #lista=... vindo de um QR Code escaneado */
+/** Decodifica o parâmetro #lista=... vindo de um QR Code offline */
 function decodificarListaDaURL(codigo) {
   try {
     let base64 = codigo.replace(/-/g, '+').replace(/_/g, '/');
@@ -512,11 +603,26 @@ function decodificarListaDaURL(codigo) {
 
 /** Gera (ou atualiza) o QR Code no quadrado branco da Tela 2 */
 function atualizarQRCode() {
-  elQrcodeAlvo.innerHTML = '';
-
   const urlBase = window.location.href.split('#')[0];
-  const payload = codificarListaParaURL(estado.participantes);
-  const urlFinal = `${urlBase}#lista=${payload}`;
+  let urlFinal = '';
+
+  if (firebaseDB && salaAtualId) {
+    // Modo AO VIVO: URL curta e fixa da sala (não muda ao adicionar nomes!)
+    urlFinal = `${urlBase}#sala=${salaAtualId}`;
+    elQrcodeDica.textContent = `Ao vivo • Sala ${salaAtualId} (atualiza sozinho no celular)`;
+  } else {
+    // Modo offline (sem Firebase configurado): snapshot dos nomes na própria URL
+    const payload = codificarListaParaURL(estado.participantes);
+    urlFinal = `${urlBase}#lista=${payload}`;
+    elQrcodeDica.textContent = 'Escaneie ou clique no QR Code para ver a lista';
+  }
+
+  // Evita redesenhar o QR Code sem necessidade quando a URL da sala não mudou
+  if (urlFinal === ultimoTextoQRCode && elQrcodeAlvo.childNodes.length > 0) {
+    return;
+  }
+  ultimoTextoQRCode = urlFinal;
+  elQrcodeAlvo.innerHTML = '';
 
   if (typeof window.QRCode === 'function') {
     new window.QRCode(elQrcodeAlvo, {
@@ -558,6 +664,7 @@ function renderizarListaSorteaveis(animarTodos = false, indiceNovo = -1) {
     elListaSorteaveis.innerHTML =
       '<p class="estado-vazio-lista">Adicione nomes ou números no campo ao lado e aperte <strong>Enter</strong>.</p>';
     atualizarBotaoIniciarOnda();
+    sincronizarListaFirebase();
     atualizarQRCode();
     return;
   }
@@ -594,6 +701,7 @@ function renderizarListaSorteaveis(animarTodos = false, indiceNovo = -1) {
   });
 
   atualizarBotaoIniciarOnda();
+  sincronizarListaFirebase();
   atualizarQRCode();
 }
 
@@ -663,35 +771,129 @@ elBtnOrdenarAlfabetica.addEventListener('click', () => {
   }, 360);
 });
 
-// Clicar no QR Code abre a prévia local da página de inscritos (Tela 4)
-function abrirPaginaInscritos(lista) {
-  elUlInscritos.innerHTML = '';
-  elSubtituloInscritos.textContent = `${lista.length} participante(s) confirmado(s)`;
+// ============================================================================
+// TELA 4 (CONFERÊNCIA DE INSCRITOS): BUSCA EM TEMPO REAL + ORDENAÇÃO A–Z
+// ============================================================================
+let inscritosBase = [];
+let inscritosOrdenadoAZ = false;
 
-  if (lista.length === 0) {
-    elUlInscritos.innerHTML = '<li>Nenhum participante cadastrado ainda.</li>';
-  } else {
-    lista.forEach((nome) => {
-      const li = document.createElement('li');
-      li.textContent = nome;
-      elUlInscritos.appendChild(li);
-    });
+function normalizarTextoBusca(str) {
+  return String(str)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function renderizarListaInscritosPublica() {
+  elUlInscritos.innerHTML = '';
+
+  const termo = normalizarTextoBusca(elInputBuscaInscritos.value.trim());
+  let exibidos = [...inscritosBase];
+
+  if (inscritosOrdenadoAZ) {
+    exibidos.sort((a, b) =>
+      a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' })
+    );
   }
 
+  if (termo) {
+    exibidos = exibidos.filter((nome) => normalizarTextoBusca(nome).includes(termo));
+  }
+
+  if (termo) {
+    elSubtituloInscritos.textContent = `${exibidos.length} de ${inscritosBase.length} participante(s) encontrado(s)`;
+  } else {
+    elSubtituloInscritos.textContent = `${inscritosBase.length} participante(s) confirmado(s)`;
+  }
+
+  if (inscritosBase.length === 0) {
+    elUlInscritos.innerHTML = '<li>Nenhum participante cadastrado ainda.</li>';
+    return;
+  }
+
+  if (exibidos.length === 0) {
+    elUlInscritos.innerHTML = '<li>Nenhum nome encontrado para essa pesquisa.</li>';
+    return;
+  }
+
+  exibidos.forEach((nome) => {
+    const li = document.createElement('li');
+    li.textContent = nome;
+    elUlInscritos.appendChild(li);
+  });
+}
+
+function abrirPaginaInscritos(lista) {
+  encerrarEscutaSalaAoVivo();
+  inscritosBase = [...lista];
+  inscritosOrdenadoAZ = false;
+  elInputBuscaInscritos.value = '';
+  elBtnOrdenarInscritos.classList.remove('ativo');
+  elBtnOrdenarInscritos.textContent = 'Organizar A–Z';
+
+  renderizarListaInscritosPublica();
   mostrarTela('inscritos');
 }
 
-elQrcodeBox.addEventListener('click', () => abrirPaginaInscritos(estado.participantes));
+/** Abre a página de conferência conectada AO VIVO a uma sala do Firebase */
+function abrirSalaAoVivo(salaId) {
+  encerrarEscutaSalaAoVivo();
+  inscritosBase = [];
+  inscritosOrdenadoAZ = false;
+  elInputBuscaInscritos.value = '';
+  elBtnOrdenarInscritos.classList.remove('ativo');
+  elBtnOrdenarInscritos.textContent = 'Organizar A–Z';
+
+  mostrarTela('inscritos');
+
+  if (!firebaseDB) {
+    elSubtituloInscritos.textContent = 'Firebase não configurado neste projeto.';
+    elUlInscritos.innerHTML =
+      '<li>Configure suas credenciais em firebase-config.js para ativar a lista ao vivo.</li>';
+    return;
+  }
+
+  elBadgeAoVivoInscritos.classList.add('ativo');
+  elSubtituloInscritos.textContent = `Conectando à sala ${salaId}...`;
+  elUlInscritos.innerHTML = '<li>Carregando lista ao vivo...</li>';
+
+  refEscutaSala = firebaseDB.ref(`salas/${salaId}`);
+  refEscutaSala.on('value', (snapshot) => {
+    const dados = snapshot.val();
+    const lista = Array.isArray(dados?.participantes) ? dados.participantes : [];
+    inscritosBase = lista;
+    renderizarListaInscritosPublica();
+  });
+}
+
+elInputBuscaInscritos.addEventListener('input', renderizarListaInscritosPublica);
+elBtnOrdenarInscritos.addEventListener('click', () => {
+  inscritosOrdenadoAZ = !inscritosOrdenadoAZ;
+  elBtnOrdenarInscritos.classList.toggle('ativo', inscritosOrdenadoAZ);
+  elBtnOrdenarInscritos.textContent = inscritosOrdenadoAZ ? 'Ordem original' : 'Organizar A–Z';
+  renderizarListaInscritosPublica();
+});
+
+function abrirPreviaQRCode() {
+  if (firebaseDB && salaAtualId) {
+    abrirSalaAoVivo(salaAtualId);
+  } else {
+    abrirPaginaInscritos(estado.participantes);
+  }
+}
+
+elQrcodeBox.addEventListener('click', abrirPreviaQRCode);
 elQrcodeBox.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault();
-    abrirPaginaInscritos(estado.participantes);
+    abrirPreviaQRCode();
   }
 });
 
 elBtnVoltarInscritos.addEventListener('click', () => {
-  // Limpa o hash #lista=... se tiver vindo por URL compartilhada
-  if (window.location.hash.startsWith('#lista=')) {
+  encerrarEscutaSalaAoVivo();
+  // Limpa o hash #lista=... ou #sala=... se tiver vindo por URL compartilhada
+  if (window.location.hash.startsWith('#lista=') || window.location.hash.startsWith('#sala=')) {
     history.replaceState(null, '', window.location.pathname + window.location.search);
   }
   mostrarTela(estado.telaAnterior || 'organizacao');
@@ -2255,10 +2457,46 @@ elVideoOncaSalto.addEventListener('ended', () => {
 });
 
 /**
- * Renderiza a janela de nomes já sorteados no canto esquerdo (meio da tela).
- * - Se não chegou ao fim da lista: mostra 4 itens (3 maiores + 1 menor embaixo).
- * - Se chegou ao fim da lista (ou há <= 3 itens): mostra apenas os 3 últimos todos maiores.
+ * Atualiza suavemente a posição do trilho deslizante (.onca-hist-track) e os
+ * tamanhos dos 4 nomes visíveis SEM recriar o DOM (rolagem fluida!):
+ * - Se total <= 3: todos grandes.
+ * - Se total >= 4 e estamos no FIM da lista (offset === maxOffset && maxOffset > 0):
+ *   o nome mais ACIMA dos 4 fica menor (indicando continuação acima) e os 3 de baixo maiores.
+ * - Caso contrário: os 3 mais acima ficam maiores e o 4º (embaixo) fica menor.
  */
+function atualizarJanelaHistoricoOnca() {
+  const track = elOncaHistoricoLista.querySelector('.onca-hist-track');
+  if (!track) return;
+
+  const itens = track.children;
+  const total = itens.length;
+  if (total === 0) return;
+
+  const maxOffset = Math.max(0, total - 4);
+  oncaScrollOffset = Math.min(maxOffset, Math.max(0, oncaScrollOffset));
+  track.style.setProperty('--scroll-offset', String(oncaScrollOffset));
+
+  const noFimDaLista = maxOffset > 0 && oncaScrollOffset === maxOffset;
+
+  for (let i = 0; i < total; i++) {
+    const el = itens[i];
+    el.classList.remove('onca-hist-maior', 'onca-hist-menor', 'onca-hist-oculto');
+
+    if (i < oncaScrollOffset || i >= oncaScrollOffset + 4) {
+      el.classList.add('onca-hist-oculto');
+    } else if (total <= 3) {
+      el.classList.add('onca-hist-maior');
+    } else if (noFimDaLista) {
+      // No fim da lista: o mais acima dos 4 fica menor (indica que há mais acima) e os 3 de baixo maiores!
+      el.classList.add(i === oncaScrollOffset ? 'onca-hist-menor' : 'onca-hist-maior');
+    } else {
+      // Topo ou meio da lista: os 3 mais acima maiores e o 4º (embaixo) menor!
+      el.classList.add(i === oncaScrollOffset + 3 ? 'onca-hist-menor' : 'onca-hist-maior');
+    }
+  }
+}
+
+/** Constrói o trilho com todos os sorteados para permitir rolagem fluida e animação de entrada */
 function renderizarHistoricoOnca(animarNovo = false) {
   elOncaHistoricoLista.innerHTML = '';
 
@@ -2266,56 +2504,48 @@ function renderizarHistoricoOnca(animarNovo = false) {
   const total = listaInvertida.length;
   if (total === 0) return;
 
-  const maxOffset = Math.max(0, total - 3);
   if (animarNovo) {
     oncaScrollOffset = 0;
-  } else {
-    oncaScrollOffset = Math.min(maxOffset, Math.max(0, oncaScrollOffset));
   }
 
-  const noFimDaLista = oncaScrollOffset >= maxOffset;
-  const qtdExibir = noFimDaLista ? Math.min(3, total - oncaScrollOffset) : 4;
-  const fatia = listaInvertida.slice(oncaScrollOffset, oncaScrollOffset + qtdExibir);
+  const track = document.createElement('div');
+  track.className = 'onca-hist-track';
 
-  fatia.forEach((registro, idx) => {
+  listaInvertida.forEach((registro, idx) => {
     const div = document.createElement('div');
     div.className = 'onca-hist-item';
-
-    // Os 3 mais acima são maiores; o 4º (quando não estamos no fim da lista) é menor
-    if (!noFimDaLista && idx === 3) {
-      div.classList.add('onca-hist-menor');
-    } else {
-      div.classList.add('onca-hist-maior');
-    }
 
     // Animação delicada: novo nome surge em 1s acima e anteriores se deslocam para baixo
     if (animarNovo) {
       if (idx === 0) {
         div.classList.add('novo-surgindo');
-      } else {
+      } else if (idx <= 3) {
         div.classList.add('deslocando-baixo');
       }
     }
 
     div.textContent = registro.nome;
     div.title = `${registro.ordem}º sorteado: ${registro.nome}`;
-    elOncaHistoricoLista.appendChild(div);
+    track.appendChild(div);
   });
+
+  elOncaHistoricoLista.appendChild(track);
+  atualizarJanelaHistoricoOnca();
 }
 
-// Rolagem suave com roda do mouse sobre os nomes (sem exibir barra de rolagem)
+// Rolagem suave com roda do mouse sobre os nomes (sem recriar o DOM -> transição fluida!)
 elOncaHistoricoLista.addEventListener(
   'wheel',
   (evento) => {
     const total = estado.historicoSorteados.length;
-    if (total <= 3) return;
+    if (total <= 4) return;
 
     evento.preventDefault();
     const agora = performance.now();
-    if (agora - ultimoScrollOncaMs < 110) return;
+    if (agora - ultimoScrollOncaMs < 115) return;
     ultimoScrollOncaMs = agora;
 
-    const maxOffset = Math.max(0, total - 3);
+    const maxOffset = Math.max(0, total - 4);
     const proximo =
       evento.deltaY > 0
         ? Math.min(maxOffset, oncaScrollOffset + 1)
@@ -2323,7 +2553,7 @@ elOncaHistoricoLista.addEventListener(
 
     if (proximo !== oncaScrollOffset) {
       oncaScrollOffset = proximo;
-      renderizarHistoricoOnca(false);
+      atualizarJanelaHistoricoOnca();
     }
   },
   { passive: false }
@@ -2341,7 +2571,7 @@ elOncaHistoricoLista.addEventListener('touchend', (e) => {
   toqueInicioY = null;
 
   if (Math.abs(diff) < 20) return;
-  const maxOffset = Math.max(0, estado.historicoSorteados.length - 3);
+  const maxOffset = Math.max(0, estado.historicoSorteados.length - 4);
   const proximo =
     diff > 0
       ? Math.min(maxOffset, oncaScrollOffset + 1)
@@ -2349,7 +2579,7 @@ elOncaHistoricoLista.addEventListener('touchend', (e) => {
 
   if (proximo !== oncaScrollOffset) {
     oncaScrollOffset = proximo;
-    renderizarHistoricoOnca(false);
+    atualizarJanelaHistoricoOnca();
   }
 });
 
@@ -3048,6 +3278,16 @@ document.addEventListener('keydown', (evento) => {
 });
 
 // ============================================================================
+// 8.8. BLOQUEIO DE BOTÃO DIREITO NA TELA / VÍDEOS (EVITA MENUS DO NAVEGADOR)
+// ============================================================================
+document.addEventListener('contextmenu', (evento) => {
+  const tag = evento.target?.tagName;
+  // Permite colar texto dentro de campos de digitação; bloqueia no resto da tela e vídeos
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  evento.preventDefault();
+});
+
+// ============================================================================
 // 9. LOOP PRINCIPAL DE ANIMAÇÃO (60FPS) E INICIALIZAÇÃO DO APP
 // ============================================================================
 function loopPrincipal(agora) {
@@ -3067,6 +3307,7 @@ function loopPrincipal(agora) {
 }
 
 function inicializarApp() {
+  inicializarFirebase();
   carregarConfiguracoesSalvas();
   carregarTemaSalvo();
   atualizarTooltipCronometro();
@@ -3082,8 +3323,11 @@ function inicializarApp() {
   // Renderiza estado inicial da Tela 2 (vazia, botão INICIAR parado até o 1º nome)
   renderizarListaSorteaveis(false, -1);
 
-  // Verifica se a pessoa chegou escaneando o QR Code (#lista=...)
-  if (window.location.hash.startsWith('#lista=')) {
+  // Verifica se a pessoa chegou escaneando o QR Code (#sala=... ao vivo OU #lista=... offline)
+  if (window.location.hash.startsWith('#sala=')) {
+    const salaId = window.location.hash.slice('#sala='.length).trim();
+    abrirSalaAoVivo(salaId);
+  } else if (window.location.hash.startsWith('#lista=')) {
     const codigo = window.location.hash.slice('#lista='.length);
     const inscritos = decodificarListaDaURL(codigo);
     abrirPaginaInscritos(inscritos);

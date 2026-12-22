@@ -32,8 +32,16 @@
   -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 
-  <!-- Folha de estilos principal (parâmetro ?v=27 evita cache antigo no GitHub Pages) -->
-  <link rel="stylesheet" href="styles.css?v=27" />
+  <!--
+    Firebase Realtime Database (compat) — sincroniza a lista de inscritos AO VIVO
+    quando o arquivo firebase-config.js estiver preenchido com suas credenciais.
+  -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
+  <script src="firebase-config.js?v=1" defer></script>
+
+  <!-- Folha de estilos principal (parâmetro ?v=29 evita cache antigo no GitHub Pages) -->
+  <link rel="stylesheet" href="styles.css?v=29" />
 </head>
 <body>
 
@@ -218,7 +226,7 @@
         >
           <div id="qrcode-alvo" class="qrcode-alvo"></div>
         </div>
-        <span class="qrcode-dica">Escaneie ou clique no QR Code para ver a lista</span>
+        <span id="qrcode-dica" class="qrcode-dica">Escaneie ou clique no QR Code para ver a lista</span>
       </div>
 
       <!-- COLUNA DIREITA: Lista de Sorteáveis + Botão 3 pontos + Botão Iniciar (onda sonora) -->
@@ -486,6 +494,9 @@
           muted
           playsinline
           preload="auto"
+          disablepictureinpicture
+          disableremoteplayback
+          controlslist="nodownload noplaybackrate noremoteplayback"
         ></video>
       </div>
 
@@ -532,6 +543,9 @@
           muted
           playsinline
           preload="auto"
+          disablepictureinpicture
+          disableremoteplayback
+          controlslist="nodownload noplaybackrate noremoteplayback"
         ></video>
         <video
           id="video-onca-longo"
@@ -540,6 +554,9 @@
           muted
           playsinline
           preload="auto"
+          disablepictureinpicture
+          disableremoteplayback
+          controlslist="nodownload noplaybackrate noremoteplayback"
         ></video>
       </div>
 
@@ -582,6 +599,9 @@
           muted
           playsinline
           preload="auto"
+          disablepictureinpicture
+          disableremoteplayback
+          controlslist="nodownload noplaybackrate noremoteplayback"
         ></video>
         <img
           id="img-plantas"
@@ -645,8 +665,38 @@
       </div>
 
       <div class="card-inscritos">
-        <h2>LISTA DE INSCRITOS NO SORTEIO</h2>
-        <p id="subtitulo-inscritos" class="subtitulo-inscritos">0 participantes confirmados</p>
+        <div class="inscritos-cabecalho">
+          <div>
+            <div class="inscritos-titulo-linha">
+              <h2>LISTA DE INSCRITOS NO SORTEIO</h2>
+              <span id="badge-ao-vivo-inscritos" class="badge-ao-vivo" aria-live="polite">
+                <i class="ponto-ao-vivo" aria-hidden="true"></i>
+                Ao vivo
+              </span>
+            </div>
+            <p id="subtitulo-inscritos" class="subtitulo-inscritos">0 participantes confirmados</p>
+          </div>
+          <button
+            type="button"
+            id="btn-ordenar-inscritos"
+            class="btn-ordenar-inscritos"
+            title="Alternar entre ordem alfanumérica (A–Z / 0–9) e ordem original"
+          >
+            Organizar A–Z
+          </button>
+        </div>
+
+        <!-- Barra de pesquisa para conferir nomes rapidamente -->
+        <div class="inscritos-busca-wrap">
+          <input
+            type="search"
+            id="input-busca-inscritos"
+            class="input-busca-inscritos"
+            placeholder="Pesquisar seu nome na lista..."
+            autocomplete="off"
+          />
+        </div>
+
         <div class="linha-amarela"></div>
         <ul id="ul-inscritos" class="ul-inscritos"></ul>
       </div>
@@ -865,6 +915,6 @@
   </section>
 
   <!-- Lógica principal do aplicativo -->
-  <script src="script.js?v=26"></script>
+  <script src="script.js?v=28"></script>
 </body>
 </html>
